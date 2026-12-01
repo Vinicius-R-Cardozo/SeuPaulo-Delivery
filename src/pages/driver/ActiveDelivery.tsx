@@ -234,7 +234,9 @@ export function ActiveDelivery() {
           <span className="font-semibold text-cream">
             {order.paymentMethod === 'cash'
               ? `${formatBRL(order.total)}${order.changeFor ? ` · troco p/ ${formatBRL(order.changeFor)}` : ''}`
-              : PAYMENT_STATUS_META[order.paymentStatus].label}
+              : order.paymentStatus === 'approved'
+                ? 'Pago pelo app · nada a cobrar'
+                : PAYMENT_STATUS_META[order.paymentStatus].label}
           </span>
         </div>
       </div>

@@ -92,6 +92,25 @@ export function OrderTracking() {
         </div>
       </div>
 
+      {/* Pagamento pelo app ainda pendente */}
+      {order.status === 'received' && order.paymentMethod !== 'cash' && order.paymentStatus !== 'approved' && (
+        <div className="mx-4 mb-4 rounded-2xl border border-amber/40 bg-amber/10 p-4">
+          <p className="text-sm font-semibold text-cream">Falta pagar este pedido</p>
+          <p className="mt-1 text-xs text-cream-3">
+            O restaurante começa a preparar assim que o pagamento for confirmado. Sem pagamento em 40
+            minutos, o pedido é cancelado.
+          </p>
+          <Button className="mt-3" fullWidth onClick={() => navigate(`/app/pedido/${order.id}/pagamento`)}>
+            Pagar {formatBRL(order.total)}
+          </Button>
+        </div>
+      )}
+      {order.paymentStatus === 'refunded' && (
+        <div className="mx-4 mb-4 rounded-2xl border border-ink-3 bg-ink-2 p-4 text-sm text-cream-3">
+          ↩️ O valor deste pedido foi estornado para a forma de pagamento usada.
+        </div>
+      )}
+
       {/* Mapa ao vivo */}
       {destination && (
         <div className="mx-4 mb-4 overflow-hidden rounded-2xl border border-ink-3">

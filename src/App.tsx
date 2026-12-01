@@ -22,6 +22,7 @@ import { Cart } from '@/pages/customer/Cart';
 import { Checkout } from '@/pages/customer/Checkout';
 import { Orders } from '@/pages/customer/Orders';
 import { OrderTracking } from '@/pages/customer/OrderTracking';
+import { OrderPayment } from '@/pages/customer/OrderPayment';
 import { Addresses } from '@/pages/customer/Addresses';
 import { Profile } from '@/pages/customer/Profile';
 
@@ -79,6 +80,7 @@ export function App() {
         <Route path="checkout" element={<Checkout />} />
         <Route path="pedidos" element={<Orders />} />
         <Route path="pedido/:id" element={<OrderTracking />} />
+        <Route path="pedido/:id/pagamento" element={<OrderPayment />} />
         <Route path="enderecos" element={<Addresses />} />
         <Route path="perfil" element={<Profile />} />
         <Route path="perfil/sobre" element={<About />} />

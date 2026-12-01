@@ -24,9 +24,14 @@ const labels: Partial<Record<OrderStatus, string>> = {
   confirmed: 'Confirmar pedido', preparing: 'Iniciar preparo', ready: 'Marcar como pronto', delivered: 'Confirmar retirada',
 };
 const payment = { pix: 'Pix', cash: 'Dinheiro', card: 'Cartão' };
+// Pedido pago pelo app só vai para a cozinha depois que a Stripe confirma o pagamento.
+const awaitingPayment = (order: Order) =>
+  order.status === 'received' && order.paymentMethod !== 'cash' && order.paymentStatus !== 'approved';
+const nextFor = (order: Order) => (awaitingPayment(order) ? null : nextStatus(order.status, order.fulfillment));
 const kitchenLabels = { delayed: 'Comanda atrasada', review: 'Conferir na cozinha' };
 
 function statusText(order: Order) {
+  if (awaitingPayment(order)) return 'Aguardando pagamento do cliente';
   if (order.fulfillment === 'pickup' && order.status === 'ready') return 'Pronto para retirada';
   if (order.fulfillment === 'pickup' && order.status === 'delivered') return 'Retirado';
   if (order.fulfillment === 'delivery' && !order.driverId && ['confirmed','preparing','ready'].includes(order.status))
@@ -48,7 +53,7 @@ export function AdminOrders() {
   const [cancelReason, setCancelReason] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [courier, setCourier] = useState<{id: string; driver: Driver | null; profile: Profile | null} | null>(null);
-  const newCount = orders.filter(order => order.status === 'received').length;
+  const newCount = orders.filter(order => order.status === 'received' && !awaitingPayment(order)).length;
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('pt-BR').replace(/^#/, '');
     return orders.filter(order => terminal(order) === history && (!type || order.fulfillment === type) &&
@@ -69,7 +74,7 @@ export function AdminOrders() {
     : columns.map(column => ({ ...column, orders:filtered.filter(order => column.statuses.includes(order.status)) }));
 
   const advance = async (order: Order) => {
-    const next = nextStatus(order.status, order.fulfillment);
+    const next = nextFor(order);
     if (!next || busy) return;
     setBusy(order.id);
     try {
@@ -158,7 +163,7 @@ export function AdminOrders() {
                 <div className="grid gap-2.5 p-2.5">
                   {group.orders.length === 0 && <p className="p-2 text-xs text-cream-3">Nenhum pedido nesta etapa.</p>}
                   {group.orders.map(order => {
-                    const next = nextStatus(order.status, order.fulfillment);
+                    const next = nextFor(order);
                     const kitchenAlert = alertByOrder.get(order.id);
                     return (
                       <article key={order.id} className={cn('rounded-lg border p-3',
@@ -226,7 +231,7 @@ function OrderDetails({ order, courier, busy, advance, cancel }: {
   order: Order; courier: {driver: Driver | null; profile: Profile | null} | null;
   busy: string | null; advance: (order: Order) => Promise<void>; cancel: () => void;
 }) {
-  const next = nextStatus(order.status, order.fulfillment);
+  const next = nextFor(order);
   const address = order.address;
   const delivery = order.fulfillment === 'delivery';
   return (
@@ -284,7 +289,9 @@ function OrderDetails({ order, courier, busy, advance, cancel }: {
       {!terminal(order) && <footer className="space-y-2 border-t border-ink-4 p-4">
         {next ? <Button fullWidth size="sm" loading={busy === order.id} disabled={busy !== null && busy !== order.id}
           onClick={() => void advance(order)}>{labels[next] ?? ORDER_STATUS_META[next].label}</Button>
-          : delivery && <p className="text-xs text-cream-3">As etapas da entrega são atualizadas pelo entregador.</p>}
+          : awaitingPayment(order)
+            ? <p className="text-xs text-amber">Aguardando o cliente pagar pelo app. Sem pagamento em 40 minutos, o pedido é cancelado sozinho.</p>
+            : delivery && <p className="text-xs text-cream-3">As etapas da entrega são atualizadas pelo entregador.</p>}
         <Button variant="ghost" fullWidth size="sm" disabled={busy !== null} onClick={cancel}>Cancelar pedido</Button>
       </footer>}
     </aside>

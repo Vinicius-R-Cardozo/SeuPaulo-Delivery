@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Wallet, TrendingUp } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Wallet, TrendingUp, Landmark, ExternalLink, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { repository } from '@/services';
-import type { Order } from '@/types';
+import type { DriverPayoutStatus, DriverTransfer, Order } from '@/types';
+import { useToast } from '@/providers/ToastProvider';
+import { Button } from '@/components/ui/Button';
 import { FullScreenLoader } from '@/components/ui/Spinner';
 import { formatBRL } from '@/utils/format';
 import { cn } from '@/utils/cn';
@@ -20,6 +22,7 @@ export function DriverEarnings() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [range, setRange] = useState<Range>('week');
+  const [transfers, setTransfers] = useState<Map<string, DriverTransfer>>(new Map());
 
   useEffect(() => {
     if (!profile) return;
@@ -27,6 +30,10 @@ export function DriverEarnings() {
       setOrders(list.filter((o) => o.status === 'delivered'));
       setLoading(false);
     });
+    repository
+      .getDriverTransfers(profile.id)
+      .then((list) => setTransfers(new Map(list.map((t) => [t.orderId, t]))))
+      .catch(() => {});
   }, [profile]);
 
   const filtered = useMemo(() => {
@@ -59,6 +66,8 @@ export function DriverEarnings() {
         ))}
       </div>
 
+      <PayoutAccountCard />
+
       {/* Card total */}
       <div className="card mb-5 p-6 text-center">
         <span className="flex justify-center text-amber">
@@ -85,12 +94,120 @@ export function DriverEarnings() {
                   {new Date(o.createdAt).toLocaleDateString('pt-BR')}
                 </p>
               </div>
-              <span className="font-mono text-sm font-semibold text-amber">
-                {formatBRL(o.deliveryFee)}
+              <span className="text-right">
+                <span className="block font-mono text-sm font-semibold text-amber">{formatBRL(o.deliveryFee)}</span>
+                <TransferLabel order={o} transfer={transfers.get(o.id)} />
               </span>
             </div>
           ))}
         </div>
+      )}
+    </div>
+  );
+}
+
+const TRANSFER_TEXT: Record<DriverTransfer['status'], { label: string; className: string }> = {
+  sent: { label: 'Repassado', className: 'text-success' },
+  pending: { label: 'A repassar', className: 'text-cream-3' },
+  failed: { label: 'Repasse com problema', className: 'text-danger' },
+};
+
+function TransferLabel({ order, transfer }: { order: Order; transfer?: DriverTransfer }) {
+  if (order.paymentMethod === 'cash') return <span className="block text-[11px] text-cream-3">Dinheiro</span>;
+  if (!transfer) return null;
+  const meta = TRANSFER_TEXT[transfer.status];
+  return <span className={cn('block text-[11px]', meta.className)}>{meta.label}</span>;
+}
+
+/** Conta Stripe onde o entregador recebe a taxa de entrega dos pedidos pagos pelo app. */
+function PayoutAccountCard() {
+  const toast = useToast();
+  const [status, setStatus] = useState<DriverPayoutStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+
+  const refresh = useCallback(() => {
+    repository
+      .getDriverPayoutStatus()
+      .then((s) => {
+        setStatus(s);
+        setError(null);
+      })
+      .catch((e: Error) => setError(e.message));
+  }, []);
+
+  // Ao voltar do cadastro na Stripe, o app reaparece e confere a conta de novo.
+  useEffect(() => {
+    refresh();
+    const onVisible = () => document.visibilityState === 'visible' && refresh();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [refresh]);
+
+  const open = async (kind: 'onboarding' | 'dashboard') => {
+    setOpening(true);
+    try {
+      const url =
+        kind === 'onboarding'
+          ? await repository.startDriverPayoutOnboarding()
+          : await repository.openDriverPayoutDashboard();
+      // Abrir uma janela depois de esperar o servidor é bloqueado pelos navegadores.
+      // Na web, a Stripe devolve para o site; no app, o Capacitor leva o link ao navegador.
+      window.location.assign(url);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setOpening(false);
+    }
+  };
+
+  if (!status)
+    return (
+      <div className="card mb-5 p-4 text-sm text-cream-3">
+        {error ?? 'Conferindo sua conta de recebimento…'}
+      </div>
+    );
+
+  if (status.transfersEnabled)
+    return (
+      <div className="card mb-5 flex items-center gap-3 p-4">
+        <CheckCircle2 size={22} className="shrink-0 text-success" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-cream">Conta de recebimento ativa</p>
+          <p className="text-xs text-cream-3">A taxa de cada entrega paga pelo app cai na sua conta e vai para o seu banco.</p>
+        </div>
+        <Button variant="ghost" size="sm" loading={opening} onClick={() => void open('dashboard')} rightIcon={<ExternalLink size={14} />}>
+          Saques
+        </Button>
+      </div>
+    );
+
+  const started = status.hasAccount;
+  return (
+    <div className="card mb-5 space-y-3 border-amber/40 p-4">
+      <div className="flex items-start gap-3">
+        <Landmark size={22} className="mt-0.5 shrink-0 text-amber" />
+        <div>
+          <p className="text-sm font-semibold text-cream">
+            {!started
+              ? 'Cadastre sua conta para receber'
+              : status.detailsSubmitted && status.pending === 0
+                ? 'Conta em análise pela Stripe'
+                : 'Cadastro de recebimento incompleto'}
+          </p>
+          <p className="text-xs text-cream-3">
+            {!started
+              ? 'Os pedidos são pagos pelo app. A taxa de entrega de cada corrida é transferida para a sua conta, e você saca para o seu banco.'
+              : status.detailsSubmitted && status.pending === 0
+                ? 'Seus dados foram enviados. Assim que a Stripe liberar, os repasses pendentes são feitos sozinhos.'
+                : 'Faltam informações para liberar seus repasses. Eles ficam guardados até você concluir.'}
+          </p>
+        </div>
+      </div>
+      {!(status.detailsSubmitted && status.pending === 0) && (
+        <Button fullWidth loading={opening} onClick={() => void open('onboarding')} rightIcon={<ExternalLink size={16} />}>
+          {started ? 'Continuar cadastro' : 'Cadastrar conta de recebimento'}
+        </Button>
       )}
     </div>
   );

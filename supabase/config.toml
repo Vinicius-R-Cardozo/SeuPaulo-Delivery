@@ -14,3 +14,8 @@ verify_jwt = false
 [functions.order-live]
 # Invocação interna autenticada pelo segredo compartilhado com o Vault.
 verify_jwt = false
+
+[functions.payments]
+# O app envia o token do usuário e a função o valida; o webhook da Stripe e o worker
+# (pg_cron) chegam sem JWT e são conferidos dentro da função.
+verify_jwt = false

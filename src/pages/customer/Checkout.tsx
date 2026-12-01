@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Bike, Store, Plus, MapPin, Check, CreditCard, Banknote } from 'lucide-react';
+import { ArrowLeft, Bike, Store, Plus, MapPin, Check, CreditCard, QrCode } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
 import { useToast } from '@/providers/ToastProvider';
@@ -9,7 +9,6 @@ import { startCustomerLive } from '@/services/orderLive';
 import { repository } from '@/services';
 import type { Address, FulfillmentType } from '@/types';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
 import { FullScreenLoader } from '@/components/ui/Spinner';
 import { formatBRL } from '@/utils/format';
 import { calcDeliveryFee, isWithinDeliveryRadius } from '@/utils/geo';
@@ -17,8 +16,8 @@ import { RESTAURANT } from '@/data/restaurant';
 import { cn } from '@/utils/cn';
 
 const PAYMENTS = [
-  { value: 'card', label: 'Cartão', icon: CreditCard, hint: 'Crédito ou débito no recebimento' },
-  { value: 'cash', label: 'Dinheiro', icon: Banknote, hint: 'Pague no recebimento' },
+  { value: 'pix', label: 'Pix', icon: QrCode, hint: 'QR Code ou copia-e-cola, aprovado na hora' },
+  { value: 'card', label: 'Cartão', icon: CreditCard, hint: 'Crédito ou débito, pago aqui no app' },
 ] as const;
 
 export function Checkout() {
@@ -31,9 +30,7 @@ export function Checkout() {
   const [loadingAddr, setLoadingAddr] = useState(true);
   const [fulfillment, setFulfillment] = useState<FulfillmentType>('delivery');
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
-  const [payment, setPayment] = useState<(typeof PAYMENTS)[number]['value']>('cash');
-  const [needsChange, setNeedsChange] = useState(false);
-  const [changeFor, setChangeFor] = useState('');
+  const [payment, setPayment] = useState<(typeof PAYMENTS)[number]['value']>('pix');
   const [placing, setPlacing] = useState(false);
   // Evita que o "carrinho vazio" redirecione logo após o pedido ser feito
   // (o clear() esvazia o carrinho e essa corrida mandava pro /carrinho).
@@ -74,17 +71,13 @@ export function Checkout() {
 
   const canPlace =
     !placing &&
-    (fulfillment === 'pickup' || selectedAddress != null) &&
-    (!needsChange || Number(changeFor.replace(',', '.')) >= total);
+    (fulfillment === 'pickup' || selectedAddress != null);
 
   const placeOrder = async () => {
     if (!profile) return;
     setPlacing(true);
     try {
-      const changeValue =
-        payment === 'cash' && needsChange ? Number(changeFor.replace(',', '.')) : undefined;
-
-      const signature = JSON.stringify([profile.id, items, fulfillment, selectedAddress?.id, payment, coupon?.code, changeValue, total]);
+      const signature = JSON.stringify([profile.id, items, fulfillment, selectedAddress?.id, payment, coupon?.code, total]);
       if (attempt.current?.signature !== signature) {
         attempt.current = { signature, key: uuid() };
       }
@@ -100,15 +93,13 @@ export function Checkout() {
         total,
         couponCode: coupon?.code,
         paymentMethod: payment,
-        changeFor: changeValue,
       });
 
       placedRef.current = true;
       void startCustomerLive(order).catch(() => {});
-      toast.success('Pedido realizado! Acompanhe em tempo real. 🍻');
       // Navega ANTES de limpar o carrinho: assim o Checkout desmonta e o
-      // redirect de "carrinho vazio" não corre contra o acompanhamento.
-      navigate(`/app/pedido/${order.id}`, { replace: true });
+      // redirect de "carrinho vazio" não corre contra o pagamento.
+      navigate(`/app/pedido/${order.id}/pagamento`, { replace: true });
       setTimeout(() => clear(), 0);
     } catch (err) {
       toast.error((err as Error).message);
@@ -246,36 +237,9 @@ export function Checkout() {
             })}
           </div>
 
-          {/* Troco */}
-          {payment === 'cash' && (
-            <div className="mt-3 rounded-xl border border-ink-4 p-3">
-              <label className="flex items-center justify-between">
-                <span className="text-sm text-cream">Precisa de troco?</span>
-                <input
-                  type="checkbox"
-                  checked={needsChange}
-                  onChange={(e) => setNeedsChange(e.target.checked)}
-                  className="h-4 w-4 accent-brand"
-                />
-              </label>
-              {needsChange && (
-                <div className="mt-3">
-                  <Input
-                    label="Troco para quanto?"
-                    inputMode="decimal"
-                    placeholder="Ex.: 100,00"
-                    value={changeFor}
-                    onChange={(e) => setChangeFor(e.target.value)}
-                    error={
-                      changeFor && Number(changeFor.replace(',', '.')) < total
-                        ? 'O valor deve ser maior que o total.'
-                        : null
-                    }
-                  />
-                </div>
-              )}
-            </div>
-          )}
+          <p className="mt-2 text-xs text-cream-3">
+            O pagamento é feito aqui no app, logo depois de confirmar o pedido.
+          </p>
         </section>
       </div>
 
@@ -296,7 +260,7 @@ export function Checkout() {
           </div>
         </div>
         <Button fullWidth size="lg" onClick={placeOrder} loading={placing} disabled={!canPlace}>
-          Confirmar pedido · {formatBRL(total)}
+          Ir para o pagamento · {formatBRL(total)}
         </Button>
       </div>
     </div>

@@ -154,6 +154,42 @@ export type PaymentMethod = 'pix' | 'card' | 'cash';
 
 export type PaymentStatus = 'pending' | 'approved' | 'failed' | 'refunded';
 
+/** Pix gerado pela Stripe para o pedido. */
+export interface PixCharge {
+  /** Código copia-e-cola. */
+  data: string;
+  imageUrl: string;
+  /** Página da Stripe com as instruções (no modo de teste, simula o pagamento). */
+  hostedUrl: string;
+  expiresAt: string;
+}
+
+/** Situação do pagamento do pedido, sempre conferida no servidor. */
+export interface PaymentSession {
+  status: 'paid' | 'processing' | 'pending';
+  pix: PixCharge | null;
+  /** Usado pelo Stripe.js para confirmar o cartão no app. */
+  clientSecret: string | null;
+  error: string | null;
+}
+
+/** Conta Stripe do entregador para receber a taxa de entrega. */
+export interface DriverPayoutStatus {
+  hasAccount: boolean;
+  transfersEnabled: boolean;
+  detailsSubmitted: boolean;
+  /** Quantidade de informações que a Stripe ainda pede. */
+  pending: number;
+}
+
+export interface DriverTransfer {
+  orderId: string;
+  amount: number;
+  status: 'pending' | 'sent' | 'failed';
+  createdAt: string;
+  sentAt: string | null;
+}
+
 export interface OrderStatusEvent {
   status: OrderStatus;
   at: string;

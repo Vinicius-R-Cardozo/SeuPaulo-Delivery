@@ -12,6 +12,9 @@ import type {
   CartItem,
   FulfillmentType,
   PaymentMethod,
+  PaymentSession,
+  DriverPayoutStatus,
+  DriverTransfer,
   LatLng,
   DriverStatus,
   DeliveryVehicle,
@@ -153,6 +156,19 @@ export interface DataRepository {
   getDeliveryCode(orderId: string): Promise<string | null>;
   /** Confirma a entrega validando o código no backend (não no frontend). */
   confirmDelivery(orderId: string, code: string): Promise<{ ok: boolean; error?: string }>;
+
+  /* ---- Pagamentos pelo app (Stripe) ---- */
+  /** Prepara o pagamento: gera o Pix (QR) ou devolve o client secret do cartão. */
+  startPayment(orderId: string, method: 'pix' | 'card'): Promise<PaymentSession>;
+  /** Confere na Stripe se o pedido já foi pago. */
+  syncPayment(orderId: string): Promise<PaymentSession>;
+  /** Situação da conta de recebimento do entregador logado. */
+  getDriverPayoutStatus(): Promise<DriverPayoutStatus>;
+  /** Link do cadastro da conta de recebimento (Stripe). */
+  startDriverPayoutOnboarding(): Promise<string>;
+  /** Link do painel da Stripe onde o entregador vê os saques. */
+  openDriverPayoutDashboard(): Promise<string>;
+  getDriverTransfers(driverId: string): Promise<DriverTransfer[]>;
 
   /* ---- Entregadores ---- */
   getDrivers(): Promise<Driver[]>;

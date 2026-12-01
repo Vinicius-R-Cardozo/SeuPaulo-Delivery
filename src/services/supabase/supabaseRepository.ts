@@ -10,11 +10,14 @@ import type {
   Coupon,
   Driver,
   DriverApplication,
+  DriverPayoutStatus,
+  DriverTransfer,
   DriverStatus,
   LatLng,
   MotoInfo,
   Order,
   OrderStatus,
+  PaymentSession,
   Product,
   Profile,
   ReviewEvent,
@@ -527,9 +530,63 @@ class SupabaseRepository implements DataRepository {
     return c;
   }
 
+  /* ---- Pagamentos pelo app (Stripe) ---- */
+  // A Edge Function `payments` fala com a Stripe; a chave secreta nunca chega ao app.
+  private async callPaymentsFn<T>(body: Record<string, unknown>): Promise<T> {
+    const { data, error } = await this.sb.functions.invoke('payments', { body });
+    if (error) {
+      let msg = 'Não foi possível falar com o pagamento. Tente de novo.';
+      try {
+        const ctx = (error as { context?: Response }).context;
+        if (ctx && typeof ctx.json === 'function') {
+          const j = (await ctx.json()) as { error?: string };
+          if (j?.error) msg = j.error;
+        }
+      } catch {
+        /* mantém a mensagem padrão */
+      }
+      throw new Error(msg);
+    }
+    const res = data as { error?: string } & T;
+    if (res && res.error) throw new Error(res.error);
+    return res;
+  }
+  startPayment(orderId: string, method: 'pix' | 'card'): Promise<PaymentSession> {
+    return this.callPaymentsFn<PaymentSession>({ action: 'start', orderId, method });
+  }
+  syncPayment(orderId: string): Promise<PaymentSession> {
+    return this.callPaymentsFn<PaymentSession>({ action: 'sync', orderId });
+  }
+  getDriverPayoutStatus(): Promise<DriverPayoutStatus> {
+    return this.callPaymentsFn<DriverPayoutStatus>({ action: 'driver-status' });
+  }
+  async startDriverPayoutOnboarding(): Promise<string> {
+    return (await this.callPaymentsFn<{ url: string }>({ action: 'driver-onboarding' })).url;
+  }
+  async openDriverPayoutDashboard(): Promise<string> {
+    return (await this.callPaymentsFn<{ url: string }>({ action: 'driver-dashboard' })).url;
+  }
+  async getDriverTransfers(driverId: string): Promise<DriverTransfer[]> {
+    const { data, error } = await this.sb
+      .from('driver_transfers')
+      .select('order_id,amount,status,created_at,sent_at')
+      .eq('driver_id', driverId)
+      .order('created_at', { ascending: false })
+      .limit(200);
+    // Instalações sem a migração de pagamentos ainda não têm a tabela.
+    if (error) return [];
+    return data.map((r) => ({
+      orderId: r.order_id as string,
+      amount: Number(r.amount),
+      status: r.status as DriverTransfer['status'],
+      createdAt: r.created_at as string,
+      sentAt: (r.sent_at as string | null) ?? null,
+    }));
+  }
+
   /* ---- Pedidos ---- */
   async createOrder(input: CreateOrderInput): Promise<Order> {
-    if (input.paymentMethod === 'pix') throw new Error('PIX indisponível no momento.');
+    if (input.paymentMethod === 'cash') throw new Error('Escolha Pix ou cartão: o pagamento é feito pelo app.');
     // Production validates prices, address ownership and coupons inside place_order.
     const request = {
       p_items: input.items.map(({ id, product, quantity, addons, notes }) => ({
