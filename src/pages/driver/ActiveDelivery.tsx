@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { FullScreenLoader } from '@/components/ui/Spinner';
+import { driverEarning } from '@/utils/driverPayout';
 import { formatBRL } from '@/utils/format';
 import { RESTAURANT } from '@/data/restaurant';
 import { PAYMENT_STATUS_META } from '@/utils/status';
@@ -136,7 +137,7 @@ export function ActiveDelivery() {
           <h1 className="display mt-4 text-2xl text-cream">Entrega concluída!</h1>
           <p className="mt-2 text-sm text-cream-3">
             Pedido {order.code} entregue com sucesso. Você ganhou{' '}
-            <span className="font-semibold text-amber">{formatBRL(order.deliveryFee)}</span>.
+            <span className="font-semibold text-amber">{formatBRL(driverEarning(order))}</span>.
           </p>
           <Button fullWidth className="mt-6" onClick={() => navigate('/entregador')}>
             Voltar ao painel

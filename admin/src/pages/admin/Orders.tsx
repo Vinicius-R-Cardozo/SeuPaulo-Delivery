@@ -258,6 +258,7 @@ function OrderDetails({ order, courier, busy, advance, cancel }: {
             </li>)}
           </ul>
           {delivery && <p className="mt-2 flex justify-between text-xs text-cream-3"><span>Taxa de entrega</span><span>{formatBRL(order.deliveryFee)}</span></p>}
+          {delivery && order.driverPayout != null && <p className="mt-1 flex justify-between text-xs text-cream-3"><span>Repasse ao motoboy</span><span>{formatBRL(order.driverPayout)}</span></p>}
           {order.discount > 0 && <p className="mt-2 flex justify-between text-xs text-cream-3"><span>Desconto</span><span>−{formatBRL(order.discount)}</span></p>}
           <p className="mt-3 flex justify-between border-t border-ink-4 pt-2 font-semibold"><span>Total</span><span>{formatBRL(order.total)}</span></p>
         </section>

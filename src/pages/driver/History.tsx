@@ -5,6 +5,7 @@ import { repository } from '@/services';
 import type { Order } from '@/types';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ListRowSkeleton } from '@/components/ui/Skeleton';
+import { driverEarning } from '@/utils/driverPayout';
 import { formatBRL, formatDateTime, formatKm } from '@/utils/format';
 import { haversineKm } from '@/utils/geo';
 import { RESTAURANT } from '@/data/restaurant';
@@ -51,7 +52,7 @@ export function DriverHistory() {
                   </p>
                 </div>
                 <span className="font-mono text-sm font-bold text-amber">
-                  {formatBRL(o.deliveryFee)}
+                  {formatBRL(driverEarning(o))}
                 </span>
               </div>
             );

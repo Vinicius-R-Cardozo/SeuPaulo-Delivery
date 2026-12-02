@@ -10,9 +10,10 @@ pagamento em dinheiro nos pedidos novos (os pedidos antigos em dinheiro continua
    (um por pedido, com chave de idempotência) e gera o Pix ou confirma o cartão.
 3. A Stripe avisa pelo webhook; a função busca o evento de novo na API (não confia no corpo
    recebido) e marca o pedido como pago. O restaurante só consegue confirmar pedido pago.
-4. Quando a entrega é confirmada, a **taxa de entrega** vai para a conta Stripe do entregador
-   (transferência com `source_transaction`, obrigatória no Brasil). O restante fica com o Seu Paulo,
-   que também paga as tarifas da Stripe.
+4. Quando a entrega é confirmada, o **valor do motoboy** vai para a conta Stripe do entregador
+   (transferência com `source_transaction`, obrigatória no Brasil): **até 4 km, R$ 5,00; acima de
+   4 km, R$ 7,00** (mesma distância em linha reta da taxa do cliente, gravada em `orders.driver_payout`
+   na hora do pedido). O restante fica com o Seu Paulo, que também paga as tarifas da Stripe.
 5. Pedido cancelado depois de pago: estorno automático. Não pago em 40 minutos: cancelado sozinho
    (o Pix vale 30 minutos); se o pagamento chegar depois, vira estorno.
 

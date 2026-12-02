@@ -6,6 +6,7 @@ import type { DriverPayoutStatus, DriverTransfer, Order } from '@/types';
 import { useToast } from '@/providers/ToastProvider';
 import { Button } from '@/components/ui/Button';
 import { FullScreenLoader } from '@/components/ui/Spinner';
+import { driverEarning } from '@/utils/driverPayout';
 import { formatBRL } from '@/utils/format';
 import { cn } from '@/utils/cn';
 
@@ -42,7 +43,7 @@ export function DriverEarnings() {
     return orders.filter((o) => new Date(o.createdAt).getTime() >= since);
   }, [orders, range]);
 
-  const total = filtered.reduce((s, o) => s + o.deliveryFee, 0);
+  const total = filtered.reduce((s, o) => s + driverEarning(o), 0);
 
   if (loading) return <FullScreenLoader />;
 
@@ -95,7 +96,7 @@ export function DriverEarnings() {
                 </p>
               </div>
               <span className="text-right">
-                <span className="block font-mono text-sm font-semibold text-amber">{formatBRL(o.deliveryFee)}</span>
+                <span className="block font-mono text-sm font-semibold text-amber">{formatBRL(driverEarning(o))}</span>
                 <TransferLabel order={o} transfer={transfers.get(o.id)} />
               </span>
             </div>

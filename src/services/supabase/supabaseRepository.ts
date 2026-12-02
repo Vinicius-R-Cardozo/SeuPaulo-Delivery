@@ -149,6 +149,7 @@ function toOrder(r: Row): Order {
     address: (r.address as Address) ?? null,
     subtotal: Number(r.subtotal),
     deliveryFee: Number(r.delivery_fee),
+    driverPayout: r.driver_payout != null ? Number(r.driver_payout) : null,
     discount: Number(r.discount),
     total: Number(r.total),
     couponCode: (r.coupon_code as string) ?? undefined,

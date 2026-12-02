@@ -213,6 +213,8 @@ export interface Order {
   address: Address | null; // null quando retirada no local
   subtotal: number;
   deliveryFee: number;
+  /** Quanto o motoboy recebe pela entrega (tabela por distância). */
+  driverPayout?: number | null;
   discount: number;
   total: number;
   couponCode?: string;

@@ -10,6 +10,7 @@ import { FullScreenLoader } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { OrderStatusBadge } from '@/components/ui/StatusBadge';
 import { useToast } from '@/providers/ToastProvider';
+import { driverEarning } from '@/utils/driverPayout';
 import { formatBRL, formatKm } from '@/utils/format';
 import { haversineKm } from '@/utils/geo';
 import { RESTAURANT } from '@/data/restaurant';
@@ -84,7 +85,7 @@ export function DriverHome() {
   const since = Date.now() - 86_400_000;
   const todayEarnings = myOrders
     .filter((o) => o.status === 'delivered' && new Date(o.createdAt).getTime() >= since)
-    .reduce((sum, o) => sum + o.deliveryFee, 0);
+    .reduce((sum, o) => sum + driverEarning(o), 0);
 
   return (
     <div className="space-y-5 px-4 pt-4">
@@ -173,7 +174,7 @@ export function DriverHome() {
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-sm font-semibold text-cream">{o.code}</span>
                     <span className="font-mono text-sm font-bold text-amber">
-                      {formatBRL(o.deliveryFee)}
+                      {formatBRL(driverEarning(o))}
                     </span>
                   </div>
                   <div className="mt-3 space-y-2 text-sm">
