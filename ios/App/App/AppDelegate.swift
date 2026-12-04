@@ -28,9 +28,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler complete: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
-        if info["appPush"] != nil, let route = info["route"] as? String {
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+           info["appPush"] != nil, let route = info["route"] as? String {
             DispatchQueue.main.async {
                 AppPush.route = route
+                AppPush.routeId = UUID().uuidString
                 AppPush.changed()
             }
         }
@@ -82,10 +84,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 public final class AppPush: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "AppPush"
     public let jsName = "AppPush"
-    public let pluginMethods: [CAPPluginMethod] = ["state", "enable", "clear"].compactMap { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+    public let pluginMethods: [CAPPluginMethod] = ["state", "handledRoute", "enable", "clear"].compactMap { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
     private static weak var instance: AppPush?
     static var token: String?
     static var route: String?
+    static var routeId: String?
     static var enabled = false
 
     override public func load() { Self.instance = self }
@@ -113,8 +116,21 @@ public final class AppPush: CAPPlugin, CAPBridgedPlugin {
             let sandbox = Bundle.main.object(forInfoDictionaryKey: "OrderPushEnvironment") as? String == "development"
             var result: PluginCallResultData = ["platform": sandbox ? "ios-sandbox" : "ios"]
             if allowed, let token = Self.token { result["token"] = token }
-            if let route = Self.route { result["route"] = route; Self.route = nil }
+            if let route = Self.route {
+                result["route"] = route
+                result["routeId"] = Self.routeId
+            }
             call.resolve(result)
+        }
+    }
+
+    @objc func handledRoute(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let id = call.getString("id"), id == Self.routeId {
+                Self.route = nil
+                Self.routeId = nil
+            }
+            call.resolve()
         }
     }
 
@@ -126,6 +142,7 @@ public final class AppPush: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             Self.enabled = false
             Self.route = nil
+            Self.routeId = nil
             let center = UNUserNotificationCenter.current()
             center.getDeliveredNotifications { notes in
                 center.removeDeliveredNotifications(withIdentifiers: notes.filter {

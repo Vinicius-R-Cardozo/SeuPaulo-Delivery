@@ -28,3 +28,21 @@ Aplique a migração `transaction_email_outbox` depois de `app_push_notification
 O cliente recebe a confirmação após validar o e-mail, o resumo ao fazer o pedido e a confirmação na entrega ou retirada. O entregador recebe os e-mails de candidatura, aprovação final, reprovação e solicitação de reenvio. Esses e-mails direcionam o usuário ao app para detalhes da decisão.
 
 A fila da atividade ao vivo envia apenas mudanças de etapa ou de previsão visível. O aparelho recebe a atualização por FCM ou APNs quando o app está em segundo plano. A entrega depende da conexão e dos limites de cada sistema. Ao reabrir o app, ele consulta o estado atual do pedido.
+
+## Referência local para os próximos testes iOS
+
+Neste Mac, consulte `.apns-sandbox.local` na raiz do projeto antes de configurar os testes APNs. O arquivo é ignorado pelo Git e registra o caminho do `.p8`, os identificadores da equipe/chave, o ambiente e a verificação realizada em 04/12/2026. Ele contém apenas metadados, sem a chave privada.
+
+O portal Apple Developer confirmou a chave como APNs Sandbox, restrita ao Bundle ID `com.seupaulo.delivery`. Em 04/12/2026, uma sondagem real HTTP/2 de ActivityKit ao `api.sandbox.push.apple.com` retornou HTTP 200. O fluxo do pedido `#NRC99L` também atualizou a chegada na tela bloqueada com o cliente encerrado. Consulte `evidence/ios-2026-12-04/relatorio.txt` para o escopo e as limitações, incluindo ETA e recusa de novas atividades quando já havia cinco. Não copie o conteúdo do `.p8` para documentação, logs, prints ou código do app.
+
+## Reteste das correções iOS em 04/12/2026
+
+A `order-live` envia os snapshots consolidados de previsão/etapa com prioridade APNs 10. No iOS, o AppDelegate mantém o destino de um push comum até o cliente autenticado navegar e confirmar o `routeId`; a configuração do Capacitor preserva esse delegado. O acompanhamento inicia a atividade com o estado atual do servidor, e a reconciliação não recria automaticamente pedidos históricos.
+
+No Simulator iPhone 16 Pro / iOS 18.5, o pedido `#ETAP04` mostrou ETA 13 → 7 na Dynamic Island e 7 → 2 na tela bloqueada com o processo principal encerrado. O token ActivityKit foi obtido e cadastrado, e os envios APNs Sandbox retornaram HTTP 200. O toque na notificação comum abriu diretamente o mesmo pedido. O evento remoto de cancelamento foi aceito pelo APNs, mas o cartão persistiu e só encerrou ao reabrir o app; esse encerramento remoto não foi aprovado. Prints, build e limitações em `evidence/ios-2026-12-04-fixes/relatorio.txt`.
+
+## Encerramento remoto no cancelamento — reteste de 04/12/2026
+
+O payload terminal da `order-live` usa `aps.dismissal-date = 1`, uma data absoluta no passado, mantendo `timestamp` atual e o estado final. Usar o horário atual do servidor pode agendar remoção futura quando o relógio está à frente do aparelho. Os logs do controle mostraram esse agendamento; a permanência longa da rodada anterior não se repetiu no controle e não foi atribuída exclusivamente a esse desvio.
+
+Após a correção no projeto de teste, os cancelamentos pelo painel de `#CANE04` (chegada) e `#CANF04` (trajeto) removeram a atividade da tela bloqueada e Dynamic Island, com o cliente encerrado pelo seletor antes de cada cancelamento e sem reabertura manual. Houve token obtido/cadastro HTTP 204, APNs Sandbox HTTP 200 e confirmação de end pelo `liveactivitiesd`. O iOS iniciou o processo em background depois do end; isso está separado da prova de processo ausente antes do cancelamento. Relatório e prints em `evidence/ios-2026-12-04-cancel/relatorio.txt`. O relatório anterior permanece como registro histórico.

@@ -80,11 +80,17 @@ async function send(job: Job): Promise<Result> {
   const response = await fetch('https://' + server + '/3/device/' + encodeURIComponent(token), {
     method: 'POST', signal: AbortSignal.timeout(12000),
     headers: { authorization: 'bearer ' + await credential(appleProvider(job.platform)), 'apns-push-type': 'liveactivity',
-      'apns-topic': 'com.seupaulo.delivery.push-type.liveactivity', 'apns-priority': state.terminal || state.step === 6 ? '10' : '5',
+      // Queue snapshots already coalesce unchanged ETA values. Each snapshot is
+      // visible delivery information; priority 5 may defer it until it is obsolete.
+      'apns-topic': 'com.seupaulo.delivery.push-type.liveactivity', 'apns-priority': '10',
       'apns-expiration': String(now + (state.terminal ? 86400 : 300)), 'apns-collapse-id': state.orderId },
     body: JSON.stringify({ aps: { timestamp: now, event: state.terminal ? 'end' : 'update',
-      'content-state': { ...state, revision }, ...(state.terminal ? { 'dismissal-date': now } : {}) } }),
+      // An absolute past date means immediate removal even if the server clock
+      // is ahead of the device. Using `now` can schedule a future dismissal.
+      'content-state': { ...state, revision }, ...(state.terminal ? { 'dismissal-date': 1 } : {}) } }),
   });
+  console.info('ActivityKit APNs', { orderId: state.orderId, platform: job.platform,
+    status: response.status, revision, eta: state.eta, event: state.terminal ? 'end' : 'update' });
   if (response.ok) return 'sent';
   const error = await response.json();
   if (error.reason === 'ExpiredProviderToken') tokens.delete(appleProvider(job.platform));
