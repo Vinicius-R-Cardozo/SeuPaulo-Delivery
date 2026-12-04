@@ -219,6 +219,8 @@ function toNotification(r: Row): AppNotification {
 /* --------------------------- Repositório --------------------------- */
 
 class SupabaseRepository implements DataRepository {
+  private realtimeSubscriptionId = 0;
+
   private get sb() {
     return getSupabase();
   }
@@ -955,7 +957,8 @@ class SupabaseRepository implements DataRepository {
         if (again) { again = false; void refresh(); }
       }
     };
-    const channel = this.sb.channel(name)
+    // A próxima tela pode assinar o mesmo filtro antes de o canal anterior sair.
+    const channel = this.sb.channel(`${name}:${++this.realtimeSubscriptionId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table, filter }, refresh)
       .subscribe(state => { if (state === 'SUBSCRIBED') void refresh(); });
     void refresh();
