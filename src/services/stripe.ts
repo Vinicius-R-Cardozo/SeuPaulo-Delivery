@@ -18,7 +18,7 @@ export interface StripeClient {
   confirmCardPayment(
     clientSecret: string,
     data: { payment_method: { card: StripeCardElement; billing_details?: { name?: string; email?: string } } },
-  ): Promise<{ error?: { message?: string }; paymentIntent?: { status: string } }>;
+  ): Promise<{ error?: { code?: string; type?: string; message?: string }; paymentIntent?: { status: string } }>;
 }
 
 declare global {

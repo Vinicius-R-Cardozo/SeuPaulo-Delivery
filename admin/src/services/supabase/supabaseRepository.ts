@@ -514,6 +514,7 @@ class SupabaseRepository implements DataRepository {
     const { data, error } = await this.sb
       .from('orders')
       .select('*')
+      .or('payment_status.eq.approved,payment_method.eq.cash,and(payment_status.eq.refunded,status.in.(cancelled,delivered))')
       .order('created_at', { ascending: false });
     if (error) throw new Error(error.message);
     return data.map(toOrder);

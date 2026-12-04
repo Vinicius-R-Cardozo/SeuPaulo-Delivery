@@ -28,11 +28,16 @@ Stripe (dados pessoais, selfie e conta bancária). No Brasil, a conta precisa da
 comerciante (`card_payments`) além da de recebedor para aceitar transferências. Ao final, a
 Stripe abre `seupaulobuteco.com.br/delivery/recebimentos`, que pede para voltar ao app.
 
+Na criação da conta, o app envia à Stripe o MCC `4215` (serviços de entrega) e a descrição
+do serviço. A Stripe pode classificar a conta durante o cadastro. Se o formulário pedir o
+setor, o entregador seleciona **Serviços de entrega** e informa a própria renda mensal estimada.
+Configure `STRIPE_DRIVER_BUSINESS_URL` quando houver uma página pública que descreva esse serviço.
+
 ## Configuração
 
 | Onde | O quê |
 |---|---|
-| Supabase → Edge Functions → Secrets | `STRIPE_SECRET_KEY` (sk_test_… ou sk_live_…); opcional `STRIPE_CONNECT_RETURN_URL` |
+| Supabase → Edge Functions → Secrets | `STRIPE_SECRET_KEY` (sk_test_… ou sk_live_…); opcional `STRIPE_CONNECT_RETURN_URL` e `STRIPE_DRIVER_BUSINESS_URL` (página pública que descreve o serviço dos entregadores) |
 | App (`.env.local` / build) | `VITE_STRIPE_PUBLISHABLE_KEY` (pk_test_… ou pk_live_…) |
 | Stripe → Webhooks | `https://<projeto>.supabase.co/functions/v1/payments/webhook` com os eventos `payment_intent.*` (succeeded, payment_failed, canceled, processing, requires_action) |
 | Stripe → Connect | Modelo marketplace ("Você coleta pagamentos e paga destinatários") |
@@ -44,7 +49,7 @@ Deploy da função: `supabase functions deploy payments --project-ref <ref> --us
 Hoje tudo aponta para a **área restrita (sandbox) "SEU PAULO BUTECO"** da Stripe.
 
 - Cartão: `4242 4242 4242 4242`, qualquer validade futura e CVC.
-- Pix: a tela mostra um link para a página da Stripe que simula o pagamento.
+- Pix: abra o link de simulação, toque em **Simular digitalização** e confirme em **Authorize Test Payment** na aba da Stripe que abrir.
 - Cadastro do entregador: dados de teste (nascimento 01/01/1901, CPF 000.000.000-00, código SMS 000000).
 
 ## Para entrar em produção

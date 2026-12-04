@@ -120,7 +120,7 @@ function TransferLabel({ order, transfer }: { order: Order; transfer?: DriverTra
   return <span className={cn('block text-[11px]', meta.className)}>{meta.label}</span>;
 }
 
-/** Conta Stripe onde o entregador recebe a taxa de entrega dos pedidos pagos pelo app. */
+/** Conta Stripe onde o entregador recebe seus repasses. */
 function PayoutAccountCard() {
   const toast = useToast();
   const [status, setStatus] = useState<DriverPayoutStatus | null>(null);
@@ -175,7 +175,7 @@ function PayoutAccountCard() {
         <CheckCircle2 size={22} className="shrink-0 text-success" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-cream">Conta de recebimento ativa</p>
-          <p className="text-xs text-cream-3">A taxa de cada entrega paga pelo app cai na sua conta e vai para o seu banco.</p>
+          <p className="text-xs text-cream-3">Seus repasses por entrega caem nesta conta. Acompanhe os saques pela Stripe.</p>
         </div>
         <Button variant="ghost" size="sm" loading={opening} onClick={() => void open('dashboard')} rightIcon={<ExternalLink size={14} />}>
           Saques
@@ -184,6 +184,7 @@ function PayoutAccountCard() {
     );
 
   const started = status.hasAccount;
+  const underReview = status.detailsSubmitted && status.pending === 0;
   return (
     <div className="card mb-5 space-y-3 border-amber/40 p-4">
       <div className="flex items-start gap-3">
@@ -192,23 +193,28 @@ function PayoutAccountCard() {
           <p className="text-sm font-semibold text-cream">
             {!started
               ? 'Cadastre sua conta para receber'
-              : status.detailsSubmitted && status.pending === 0
+              : underReview
                 ? 'Conta em análise pela Stripe'
                 : 'Cadastro de recebimento incompleto'}
           </p>
           <p className="text-xs text-cream-3">
             {!started
-              ? 'Os pedidos são pagos pelo app. A taxa de entrega de cada corrida é transferida para a sua conta, e você saca para o seu banco.'
-              : status.detailsSubmitted && status.pending === 0
+              ? 'Cadastre uma conta na Stripe para receber seus repasses por entrega.'
+              : underReview
                 ? 'Seus dados foram enviados. Assim que a Stripe liberar, os repasses pendentes são feitos sozinhos.'
                 : 'Faltam informações para liberar seus repasses. Eles ficam guardados até você concluir.'}
           </p>
         </div>
       </div>
-      {!(status.detailsSubmitted && status.pending === 0) && (
-        <Button fullWidth loading={opening} onClick={() => void open('onboarding')} rightIcon={<ExternalLink size={16} />}>
-          {started ? 'Continuar cadastro' : 'Cadastrar conta de recebimento'}
-        </Button>
+      {!underReview && (
+        <>
+          <p className="text-xs text-cream-3">
+            Se a Stripe pedir seu setor, selecione <strong>Serviços de entrega</strong> e informe sua renda mensal estimada.
+          </p>
+          <Button fullWidth loading={opening} onClick={() => void open('onboarding')} rightIcon={<ExternalLink size={16} />}>
+            {started ? 'Continuar cadastro' : 'Cadastrar conta de recebimento'}
+          </Button>
+        </>
       )}
     </div>
   );

@@ -57,7 +57,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
         if (knownIds.current === null) {
           knownIds.current = ids; // primeira carga não alerta
         } else {
-          const novos = list.filter((o) => !knownIds.current!.has(o.id));
+          const novos = list.filter((o) => o.status === 'received' && !knownIds.current!.has(o.id));
           knownIds.current = ids;
           if (novos.length > 0) {
             playNewOrderChime();

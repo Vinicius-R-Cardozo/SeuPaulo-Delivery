@@ -7,7 +7,7 @@
 //                        então só eventos reais da conta têm efeito
 //   /payments/process    worker chamado pelo pg_cron (repasses aos entregadores e estornos)
 //
-// Segredos: STRIPE_SECRET_KEY e, opcional, STRIPE_CONNECT_RETURN_URL.
+// Segredos: STRIPE_SECRET_KEY e, opcionais, STRIPE_CONNECT_RETURN_URL e STRIPE_DRIVER_BUSINESS_URL.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.116.0';
 
 const STRIPE_API = 'https://api.stripe.com';
@@ -85,7 +85,7 @@ async function stripeOnce<T>(method: 'GET' | 'POST', path: string,
   const data = await response.json() as T & StripeError;
   if (!response.ok) {
     const err = new Error(data.error?.message || 'Stripe ' + response.status) as Error & { code?: string; status?: number };
-    err.code = data.error?.code;
+    err.code = data.error?.code ?? data.error?.type;
     err.status = response.status;
     throw err;
   }
@@ -165,57 +165,75 @@ async function loadOwnOrder(db: SupabaseClient, userId: string, orderId: unknown
 }
 
 async function existingIntent(db: SupabaseClient, orderId: string) {
-  const { data } = await db.from('payments').select('provider_payment_id')
+  const { data, error } = await db.from('payments').select('provider_payment_id')
     .eq('order_id', orderId).eq('provider', 'stripe').maybeSingle();
+  if (error) throw new Error('Falha ao consultar pagamento: ' + error.message);
   const id = data?.provider_payment_id as string | undefined;
   return id ? await stripe<PaymentIntent>('GET', '/v1/payment_intents/' + id, { expand: ['payment_method'] }) : null;
 }
 
-function describe(intent: PaymentIntent) {
+function describe(intent: PaymentIntent, method: string) {
   return {
     status: intent.status === 'succeeded' ? 'paid' : intent.status === 'processing' ? 'processing' : 'pending',
     pix: intent.next_action?.type === 'pix_display_qr_code' ? pixOf(intent) : null,
-    clientSecret: intent.client_secret,
+    clientSecret: method === 'card' ? intent.client_secret : null,
     error: intent.status === 'requires_payment_method' ? intent.last_payment_error?.message ?? null : null,
   };
 }
 
 async function startPayment(db: SupabaseClient, userId: string, body: Record<string, unknown>) {
-  const method = body.method === 'pix' ? 'pix' : 'card';
   const order = await loadOwnOrder(db, userId, body.orderId);
   if (order.payment_status === 'approved') return { status: 'paid', pix: null, clientSecret: null, error: null };
   if (order.status !== 'received') throw new UserError('Este pedido não aceita mais pagamento.');
-  if (order.payment_method !== 'pix' && order.payment_method !== 'card') throw new UserError('Pedido sem pagamento pelo app.');
+  const method = order.payment_method;
+  if (method !== 'pix' && method !== 'card') throw new UserError('Pedido sem pagamento pelo app.');
+  if (body.method !== undefined && body.method !== method) {
+    throw new UserError('Use a forma de pagamento escolhida ao finalizar o pedido.');
+  }
 
   const amount = Math.round(Number(order.total) * 100);
   let intent = await existingIntent(db, order.id);
   if (intent && intent.amount !== amount) throw new UserError('O valor do pedido mudou. Faça o pedido de novo.');
   if (!intent || intent.status === 'canceled') {
-    intent = await stripe<PaymentIntent>('POST', '/v1/payment_intents', {
+    const params = {
       amount, currency: 'brl',
-      automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
       description: 'Seu Paulo Delivery · pedido ' + order.code,
       transfer_group: 'pedido-' + order.id,
       metadata: { order_id: order.id, order_code: order.code },
-    }, 'order-intent-' + order.id + (intent ? '-' + intent.id : ''));
+    };
+    const key = 'order-intent-' + order.id + (intent ? '-' + intent.id : '');
+    try {
+      intent = await stripe<PaymentIntent>('POST', '/v1/payment_intents', {
+        ...params, allowed_payment_method_types: [method],
+      }, key);
+    } catch (e) {
+      if ((e as { code?: string }).code !== 'idempotency_error') throw e;
+      // Recupera a intenção criada antes da restrição caso ela ainda não esteja gravada no banco.
+      intent = await stripe<PaymentIntent>('POST', '/v1/payment_intents', {
+        ...params, automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
+      }, key);
+    }
   }
   if (intent.status === 'succeeded' || intent.status === 'processing') {
     await apply(db, intent, method);
-    return describe(intent);
+    return describe(intent, method);
   }
 
   if (method === 'pix') {
     const qr = intent.next_action?.pix_display_qr_code;
-    const fresh = qr && qr.expires_at * 1000 > Date.now() + 60_000;
+    const fresh = qr && qr.expires_at * 1000 > Date.now();
     if (!fresh) {
+      // A mesma tentativa (inclusive em duas telas) deve gerar um único código.
+      const charge = typeof intent.latest_charge === 'string' ? intent.latest_charge : intent.latest_charge?.id;
+      const previousAttempt = charge ?? qr?.expires_at ?? 'initial';
       intent = await stripe<PaymentIntent>('POST', `/v1/payment_intents/${intent.id}/confirm`, {
         payment_method_data: { type: 'pix' },
         payment_method_options: { pix: { expires_after_seconds: PIX_EXPIRES_SECONDS } },
-      });
+      }, `pix-confirm-${intent.id}-${previousAttempt}`);
     }
   }
   await apply(db, intent, method);
-  return describe(intent);
+  return describe(intent, method);
 }
 
 async function syncPayment(db: SupabaseClient, userId: string, body: Record<string, unknown>) {
@@ -223,7 +241,7 @@ async function syncPayment(db: SupabaseClient, userId: string, body: Record<stri
   const intent = await existingIntent(db, order.id);
   if (!intent) return { status: order.payment_status === 'approved' ? 'paid' : 'pending', pix: null, clientSecret: null, error: null };
   await apply(db, intent, order.payment_method);
-  return describe(intent);
+  return describe(intent, order.payment_method);
 }
 
 /* ---------------------------------------------------- Conta do entregador */
@@ -261,6 +279,7 @@ async function driverOnboarding(db: SupabaseClient, user: { id: string; email?: 
   let accountId = await driverAccount(db, user.id);
   if (!accountId) {
     const { data: profile } = await db.from('profiles').select('full_name').eq('id', user.id).maybeSingle();
+    const businessUrl = Deno.env.get('STRIPE_DRIVER_BUSINESS_URL')?.trim();
     // No Brasil, receber transferências exige também a configuração de comerciante (card_payments).
     const created = await stripe<{ id: string }>('POST', '/v2/core/accounts', {
       contact_email: user.email,
@@ -268,10 +287,17 @@ async function driverOnboarding(db: SupabaseClient, user: { id: string; email?: 
       dashboard: 'express',
       identity: { country: 'br', entity_type: 'individual' },
       configuration: {
-        merchant: { capabilities: { card_payments: { requested: true } } },
+        merchant: { mcc: '4215', capabilities: { card_payments: { requested: true } } },
         recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } },
       },
-      defaults: { currency: 'brl', responsibilities: { fees_collector: 'application', losses_collector: 'application' } },
+      defaults: {
+        currency: 'brl',
+        profile: {
+          product_description: 'Serviços de entrega de pedidos pelo Seu Paulo Delivery.',
+          ...(businessUrl ? { business_url: businessUrl } : {}),
+        },
+        responsibilities: { fees_collector: 'application', losses_collector: 'application' },
+      },
       metadata: { driver_id: user.id },
     }, 'driver-account-' + user.id);
     accountId = created.id;

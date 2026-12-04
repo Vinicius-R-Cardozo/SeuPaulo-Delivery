@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, CreditCard, QrCode, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Check, Copy, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useOrder } from '@/hooks/useOrders';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/providers/ToastProvider';
@@ -13,28 +13,20 @@ import { FullScreenLoader, Spinner } from '@/components/ui/Spinner';
 import { formatBRL } from '@/utils/format';
 import { cn } from '@/utils/cn';
 
-type Method = 'pix' | 'card';
-
 /** Pagamento do pedido dentro do app: Pix (QR / copia-e-cola) ou cartão. */
 export function OrderPayment() {
   const { id } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
   const { order, loading } = useOrder(id);
-  const [method, setMethod] = useState<Method | null>(null);
-
-  useEffect(() => {
-    if (order && method === null) setMethod(order.paymentMethod === 'card' ? 'card' : 'pix');
-  }, [order, method]);
-
-  const paid = order?.paymentStatus === 'approved';
+  const paid = order?.id === id && order?.paymentStatus === 'approved';
   useEffect(() => {
     if (!paid || !id) return;
     toast.success('Pagamento confirmado! 🍻');
     navigate(`/app/pedido/${id}`, { replace: true });
   }, [paid, id, navigate, toast]);
 
-  if (loading || !method) return <FullScreenLoader label="Carregando o pagamento…" />;
+  if (loading || (order && order.id !== id)) return <FullScreenLoader label="Carregando o pagamento…" />;
   if (!order)
     return (
       <EmptyState
@@ -48,6 +40,13 @@ export function OrderPayment() {
       <EmptyState
         emoji={order.status === 'cancelled' ? '⚫' : '✅'}
         title={order.status === 'cancelled' ? 'Pedido cancelado' : 'Pedido já pago'}
+        action={<Button onClick={() => navigate(`/app/pedido/${order.id}`, { replace: true })}>Ver pedido</Button>}
+      />
+    );
+  if (order.paymentMethod !== 'pix' && order.paymentMethod !== 'card')
+    return (
+      <EmptyState
+        title="Este pedido não tem pagamento pelo app"
         action={<Button onClick={() => navigate(`/app/pedido/${order.id}`, { replace: true })}>Ver pedido</Button>}
       />
     );
@@ -66,12 +65,9 @@ export function OrderPayment() {
       </div>
 
       <div className="space-y-4 px-4">
-        <div className="grid grid-cols-2 gap-2 rounded-xl border border-ink-3 bg-ink-2 p-1">
-          <MethodTab active={method === 'pix'} onClick={() => setMethod('pix')} icon={<QrCode size={16} />} label="Pix" />
-          <MethodTab active={method === 'card'} onClick={() => setMethod('card')} icon={<CreditCard size={16} />} label="Cartão" />
-        </div>
-
-        {method === 'pix' ? <PixPanel orderId={order.id} /> : <CardPanel orderId={order.id} total={order.total} />}
+        {order.paymentMethod === 'pix'
+          ? <PixPanel key={order.id} orderId={order.id} />
+          : <CardPanel key={order.id} orderId={order.id} total={order.total} />}
 
         <p className="flex items-start gap-2 text-xs text-cream-3">
           <ShieldCheck size={14} className="mt-0.5 shrink-0 text-success" />
@@ -80,21 +76,6 @@ export function OrderPayment() {
         </p>
       </div>
     </div>
-  );
-}
-
-function MethodTab({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string }) {
-  return (
-    <button
-      onClick={onClick}
-      className={cn(
-        'flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition-colors',
-        active ? 'bg-brand text-cream' : 'text-cream-3 hover:text-cream',
-      )}
-    >
-      {icon}
-      {label}
-    </button>
   );
 }
 
@@ -142,7 +123,7 @@ function PixPanel({ orderId }: { orderId: string }) {
       latest.current++;
     };
   }, [generate]);
-  usePaymentWatcher(orderId, !!session?.pix);
+  usePaymentWatcher(orderId, !!session);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -158,6 +139,12 @@ function PixPanel({ orderId }: { orderId: string }) {
         </Button>
       </div>
     );
+  if (session?.status === 'processing' || session?.status === 'paid')
+    return (
+      <div className="card flex items-center justify-center gap-3 p-8 text-sm text-cream-3">
+        <Spinner /> Confirmando o pagamento…
+      </div>
+    );
   if (!session?.pix)
     return (
       <div className="card flex items-center justify-center gap-3 p-8 text-sm text-cream-3">
@@ -166,7 +153,7 @@ function PixPanel({ orderId }: { orderId: string }) {
     );
 
   const pix = session.pix;
-  const secondsLeft = Math.max(0, Math.floor((new Date(pix.expiresAt).getTime() - now) / 1000));
+  const secondsLeft = Math.max(0, Math.ceil((new Date(pix.expiresAt).getTime() - now) / 1000));
   const expired = secondsLeft === 0;
 
   const copy = async () => {
@@ -284,12 +271,17 @@ function CardPanel({ orderId, total }: { orderId: string; total: number }) {
     setError(null);
     try {
       const session = await repository.startPayment(orderId, 'card');
-      if (session.status === 'paid') return;
+      if (session.status === 'paid' || session.status === 'processing') return;
       if (!session.clientSecret) throw new Error('Não foi possível iniciar o pagamento.');
       const result = await stripe.confirmCardPayment(session.clientSecret, {
         payment_method: { card, billing_details: { name: profile?.fullName, email: profile?.email } },
       });
-      if (result.error) throw new Error(result.error.message || 'Pagamento recusado.');
+      if (result.error) {
+        if (result.error.code === 'resource_missing' || result.error.type === 'invalid_request_error') {
+          throw new Error('O pagamento com cartão está indisponível. Tente novamente mais tarde.');
+        }
+        throw new Error(result.error.message || 'Não foi possível confirmar o pagamento.');
+      }
       // A tela muda sozinha quando o pedido aparece como pago; isto só acelera.
       await repository.syncPayment(orderId);
     } catch (e) {
