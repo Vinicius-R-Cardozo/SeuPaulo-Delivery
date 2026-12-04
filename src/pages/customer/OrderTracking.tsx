@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Phone, Bike, Store, Clock, MapPin, KeyRound, Copy, Check } from 'lucide-react';
 import { useOrder } from '@/hooks/useOrders';
 import { repository } from '@/services';
+import { startCustomerLive } from '@/services/orderLive';
 import { useToast } from '@/providers/ToastProvider';
 import type { Driver } from '@/types';
 import { DeliveryMap } from '@/components/maps/DeliveryMap';
@@ -24,6 +25,13 @@ export function OrderTracking() {
   const [driver, setDriver] = useState<Driver | null>(null);
   const [deliveryCode, setDeliveryCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  const startedActivity = useRef<string | null>(null);
+  useEffect(() => {
+    if (!order || startedActivity.current === order.id) return;
+    startedActivity.current = order.id;
+    void startCustomerLive(order).catch(() => {});
+  }, [order]);
 
   useEffect(() => {
     if (order?.driverId) repository.getDriver(order.driverId).then(setDriver).catch(() => {});

@@ -44,13 +44,14 @@ async function display(state: LiveState, bearer: string) {
 }
 
 export async function startCustomerLive(order: Order) {
-  if (!Capacitor.isNativePlatform() || order.status !== 'received') return;
+  if (!Capacitor.isNativePlatform() || order.status === 'delivered' || order.status === 'cancelled') return;
   const account = accountGeneration;
   const { data: { session } } = await getSupabase().auth.getSession();
   if (account !== accountGeneration || session?.user.id !== order.customerId) return;
-  await display({ orderId: order.id, revision: Date.parse(order.updatedAt), code: order.code,
-    title: 'Pedido recebido', step: 1, progress: 1, total: order.fulfillment === 'pickup' ? 5 : 7,
-    eta: order.fulfillment === 'delivery' ? order.etaMinutes : null, terminal: false }, session.access_token);
+  const { data, error } = await getSupabase().rpc('customer_live_orders', { p_known: [order.id] });
+  if (error || account !== accountGeneration) return;
+  const state = (data as LiveState[]).find(state => state.orderId === order.id);
+  if (state && !state.terminal) await display(state, session.access_token);
 }
 
 // The activity belongs to the customer session, independently of the visible page.
@@ -74,6 +75,9 @@ export function followCustomerOrders(customerId: string, open: (id: string) => v
       if (session?.user.id !== customerId || epoch !== generation) return;
       for (const state of data as LiveState[]) {
         if (epoch !== generation) return;
+        // Reconcile activities this installation already owns. Starting every
+        // unfinished historical order recreates dismissed cards and fills iOS's limit.
+        if (!ids.includes(state.orderId)) continue;
         await display(state, session.access_token);
       }
     } catch { /* Reconcile on resume or next refresh. Checkout remains independent. */ }
