@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
+import { AppLauncher } from '@capacitor/app-launcher';
 import { ArrowLeft, Store, Navigation, Phone, MapPin, PartyPopper, KeyRound, BellRing } from 'lucide-react';
 import { useOrder } from '@/hooks/useOrders';
 import { repository } from '@/services';
@@ -26,6 +28,8 @@ export function ActiveDelivery() {
   const { profile } = useAuth();
   const [gpsError, setGpsError] = useState('');
   const [working, setWorking] = useState(false);
+  const [navigationOpen, setNavigationOpen] = useState(false);
+  const [appleMapsAvailable, setAppleMapsAvailable] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -44,6 +48,20 @@ export function ActiveDelivery() {
     if (mine && order?.status === 'on_the_way') void resume();
     if (mine && order && ['arrived','delivered','cancelled'].includes(order.status)) void stopTracking(order.id);
   }, [mine, order?.id, order?.status]);
+
+  useEffect(() => {
+    if (!navigationOpen || Capacitor.getPlatform() !== 'ios') return;
+
+    let cancelled = false;
+    AppLauncher.canOpenUrl({ url: 'maps://' })
+      .then(({ value }) => {
+        if (!cancelled) setAppleMapsAvailable(value);
+      })
+      .catch(() => {
+        if (!cancelled) setAppleMapsAvailable(false);
+      });
+    return () => { cancelled = true; };
+  }, [navigationOpen]);
 
   if (loading) return <FullScreenLoader />;
   if (!order || !mine || order.status === 'cancelled') {
@@ -121,12 +139,37 @@ export function ActiveDelivery() {
     }
   };
 
-  const openExternalNav = () => {
-    const target = dispatched && customer ? customer : RESTAURANT.location;
-    window.open(
-      `https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}`,
-      '_blank',
-    );
+  const navigationTarget = dispatched ? customer : RESTAURANT.location;
+  const coordinates = navigationTarget
+    && Number.isFinite(navigationTarget.lat) && Math.abs(navigationTarget.lat) <= 90
+    && Number.isFinite(navigationTarget.lng) && Math.abs(navigationTarget.lng) <= 180
+    ? encodeURIComponent(`${navigationTarget.lat},${navigationTarget.lng}`)
+    : null;
+
+  const openNavigationOptions = () => {
+    if (!coordinates) {
+      toast.error('O endereço do pedido não tem uma localização válida para navegar.');
+      return;
+    }
+    setAppleMapsAvailable(false);
+    setNavigationOpen(true);
+  };
+
+  const openNavigationApp = async (url: string) => {
+    try {
+      if (Capacitor.isNativePlatform()) {
+        const { completed } = await AppLauncher.openUrl({ url });
+        if (!completed) {
+          toast.error('Não foi possível abrir o app de navegação.');
+          return;
+        }
+      } else {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+      setNavigationOpen(false);
+    } catch {
+      toast.error('Não foi possível abrir o app de navegação.');
+    }
   };
 
   if (stage === 'done') {
@@ -243,7 +286,7 @@ export function ActiveDelivery() {
       </div>
 
       <div className="mx-4 mt-4 grid grid-cols-2 gap-3">
-        <Button variant="ghost" leftIcon={<Navigation size={16} />} disabled={working} onClick={openExternalNav}>
+        <Button variant="ghost" leftIcon={<Navigation size={16} />} disabled={working} onClick={openNavigationOptions}>
           Navegar
         </Button>
         <a href={`tel:${order.customerPhone.replace(/\D/g, '')}`}>
@@ -284,6 +327,34 @@ export function ActiveDelivery() {
           </Button>
         )}
       </div>
+
+      <Modal open={navigationOpen && !!coordinates} onClose={() => setNavigationOpen(false)} title="Navegar com">
+        <p className="mb-4 text-sm text-cream-3">
+          {dispatched ? 'Endereço do pedido' : RESTAURANT.name}
+        </p>
+        <div className="grid gap-2">
+          <Button
+            variant="ghost"
+            onClick={() => void openNavigationApp(`https://waze.com/ul?ll=${coordinates}&navigate=yes&utm_source=seu_paulo_delivery`)}
+          >
+            Waze
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => void openNavigationApp(`https://www.google.com/maps/dir/?api=1&destination=${coordinates}&dir_action=navigate`)}
+          >
+            Google Maps
+          </Button>
+          {appleMapsAvailable && (
+            <Button
+              variant="ghost"
+              onClick={() => void openNavigationApp(`https://maps.apple.com/?daddr=${coordinates}&dirflg=d`)}
+            >
+              Apple Maps
+            </Button>
+          )}
+        </div>
+      </Modal>
 
       {/* Modal do código de entrega */}
       <Modal

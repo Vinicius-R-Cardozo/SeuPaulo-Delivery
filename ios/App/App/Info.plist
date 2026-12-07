@@ -5,6 +5,8 @@
 	<key>NSSupportsLiveActivities</key><true/>
     <key>OrderPushEnvironment</key><string>$(ORDER_PUSH_ENV)</string>
     <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>seupaulo</string></array></dict></array>
+    <key>LSApplicationQueriesSchemes</key>
+    <array><string>maps</string></array>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>O entregador compartilha o trajeto com o cliente após retirar o pedido no restaurante.</string>
     <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
