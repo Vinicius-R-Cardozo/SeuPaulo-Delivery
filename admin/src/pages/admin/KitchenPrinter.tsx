@@ -100,13 +100,13 @@ function PrinterForm({ settings, refresh, rpc }: { settings: Settings; refresh: 
       <label className="flex items-start gap-3 border-t border-ink-4 pt-4">
         <input type="checkbox" className="mt-1 accent-brand" checked={enabled} onChange={e => setEnabled(e.target.checked)} />
         <span><strong>Imprimir automaticamente ao confirmar delivery</strong>
-          <span className={'block ' + quiet}>Vale para as próximas confirmações. Comandas já na fila seguem para impressão.</span></span>
+          <span className={'block ' + quiet}>O agente 1.3.0 imprime a comanda da cozinha e, após o corte, a via para prender ao saco.</span></span>
       </label>
       <Button loading={busy === 'save'} disabled={!!busy || !valid || !changed} onClick={() => void act('save')}>Salvar configuração</Button>
     </section>
     <section className={section}>
       <h2 className="display text-2xl">Teste no papel</h2>
-      <p className={quiet}>Envie uma via identificada como “TESTE - NAO PREPARAR”. O teste pode ser feito antes de ativar os deliveries automáticos.</p>
+      <p className={quiet}>Confira se saíram dois papéis com “TESTE - NAO PREPARAR”. O segundo deve trazer “VIA DA EMBALAGEM”.</p>
       {changed && <p className="text-sm text-amber">Salve o destino antes de testar.</p>}
       {!settings.online && <p className="text-sm text-amber">O computador precisa estar conectado para iniciar o teste.
         {!testFailure && ` ${kitchenNetworkHint}`}</p>}

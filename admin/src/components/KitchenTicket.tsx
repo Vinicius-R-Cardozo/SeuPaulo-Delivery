@@ -9,7 +9,7 @@ const labels = {
   reserved: 'Preparando envio',
   sending: 'Enviando à impressora',
   sent: 'Enviada à impressora',
-  review: 'Confira na cozinha se a comanda saiu',
+  review: 'Confira quais vias saíram na impressora',
   retry: 'Impressora indisponível. Nova tentativa automática.',
   cancelled: 'Envio cancelado',
 };
@@ -42,7 +42,7 @@ export function KitchenTicket({ orderId, closed }: { orderId: string; closed: bo
   }, [orderId, revision]);
 
   const reprint = async () => {
-    if (!ticket || saving || !window.confirm('Conferiu o papel na cozinha? Emitir uma via marcada como reimpressão?')) return;
+    if (!ticket || saving || !window.confirm('Reimprimir a comanda da cozinha e a via da embalagem? Confira antes quais vias já saíram.')) return;
     setSaving(true);
     try {
       const { data, error } = await getSupabase().rpc('reprint_kitchen_ticket', { p_order: orderId, p_job: ticket.id });
@@ -62,7 +62,7 @@ export function KitchenTicket({ orderId, closed }: { orderId: string; closed: bo
   const printingFailed = ticket?.state === 'retry' || ticket?.state === 'review';
   const status = ticket?.state === 'retry' && reason ? `${reason} Nova tentativa automática.` : ticket && labels[ticket.state];
   return <section className="space-y-2 border-t border-ink-4 pt-3">
-    <h3 className="font-semibold">Comanda da cozinha</h3>
+    <h3 className="font-semibold">Impressão do pedido</h3>
     <p role="status" className="text-xs text-cream-3">
       {failed ? 'Não foi possível consultar a fila da cozinha.' :
         ticket && <>{ticket.copy > 0 && `Reimpressão ${ticket.copy} · `}{status}</>}
@@ -70,6 +70,6 @@ export function KitchenTicket({ orderId, closed }: { orderId: string; closed: bo
       {printingFailed && <span className="block text-amber">{kitchenNetworkHint}</span>}
     </p>
     {!failed && !closed && ticket && ['sent','review'].includes(ticket.state) &&
-      <Button variant="ghost" size="sm" loading={saving} onClick={reprint}>Reimprimir comanda</Button>}
+      <Button variant="ghost" size="sm" loading={saving} onClick={reprint}>Reimprimir vias do pedido</Button>}
   </section>;
 }

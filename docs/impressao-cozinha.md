@@ -1,6 +1,6 @@
 # Impressão automática dos deliveries
 
-Ao confirmar um pedido de entrega, o admin grava a comanda junto com a mudança de status. O computador da cozinha consulta o Supabase por HTTPS a cada segundo enquanto a fila está vazia e consome os pedidos em sequência quando há trabalho. O navegador pode ser fechado após confirmar. A comanda traz o código do painel, horário local do pedido, quantidades, adicionais e observações. Retiradas ficam fora dessa fila.
+Ao confirmar um delivery com impressão automática ativa, o painel grava um único trabalho. O agente Windows 1.3.0 imprime a comanda da cozinha, corta, imprime a via da embalagem e corta novamente. O segundo papel traz o número do pedido, cliente, endereço, itens, adicionais, observações, valores e situação do pagamento. Os dados da embalagem são registrados a partir da migração `20261207173132_kitchen_bag_ticket`. Pedidos antigos ainda na fila saem com os dados disponíveis. Retiradas ficam fora dessa fila.
 
 ## Configurar pelo painel
 
@@ -8,7 +8,7 @@ Ao confirmar um pedido de entrega, o admin grava a comanda junto com a mudança 
 
 Em um computador com Python e IP na rede do agente, execute `python -B kitchen/impressora_virtual.py --ip IP-DESTE-COMPUTADOR` na raiz do projeto. A porta TCP padrão é 9100. Para usar outra porta, acrescente `--porta 19100`. Abra `http://127.0.0.1:19101` nesse mesmo computador para ver as últimas 20 comandas recebidas enquanto o processo estiver ligado. O botão **Enviar teste local** exercita o receptor TCP sem criar um pedido.
 
-No ambiente de homologação, conecte o agente, escolha **Impressora exclusiva por IP**, salve o IP e a porta do simulador e clique em **Imprimir comanda de teste**. Confira **DELIVERY #TESTE** e a indicação de corte no visor. Para testar o aceite automático, habilite a impressão e confirme um delivery de homologação. A via deve chegar com o código do pedido. O teste físico de papel, corte e compartilhamento com o PDV continua sendo feito no restaurante.
+No ambiente de homologação, conecte o agente, escolha **Impressora exclusiva por IP**, salve o IP e a porta do simulador e clique em **Imprimir comanda de teste**. Confira as duas vias de **DELIVERY #TESTE** e o corte em cada uma no visor. Para testar o aceite automático, habilite a impressão e confirme um delivery de homologação. A via deve chegar com o código do pedido. O teste físico de papel, corte e compartilhamento com o PDV continua sendo feito no restaurante.
 
 ### Instalação e ativação
 
@@ -18,7 +18,7 @@ Publique as migrações `20261124163031_kitchen_delivery_print` e `2026112416401
 2. No computador do restaurante, baixe o instalador pelo painel, extraia o ZIP e execute **Instalar.cmd** como administrador. O pacote traz o runtime, o agente e o suporte a filas Windows.
 3. Clique em **Gerar código de conexão** e cole o código na janela do instalador. Ele é de uso único e vale por 15 minutos. A tarefa do Windows inicia agora e a cada inicialização. Aguarde **Agente conectado** no painel.
 4. Selecione **Fila do Windows** e o nome exato da fila compartilhada com o PDV, ou **Impressora exclusiva por IP** e o endereço privado e porta da unidade dedicada. Salve. O instalador usa a conta Serviço Local. Para que a fila apareça, disponibilize-a para essa conta.
-5. Clique em **Imprimir comanda de teste**. Confira na cozinha a via **DELIVERY #TESTE**, os adicionais e o corte. O status de envio indica que o agente entregou os bytes ao destino local. Para uma fila compartilhada, valide também uma mesa do PDV durante o teste.
+5. Clique em **Imprimir comanda de teste**. Confira na cozinha os dois papéis de **DELIVERY #TESTE**, os adicionais e os cortes. O status de envio indica que o agente entregou os bytes ao destino local. Para uma fila compartilhada, valide também uma mesa do PDV durante o teste.
 6. Marque **Imprimir automaticamente ao confirmar delivery** e salve. A partir daí, confirmar um delivery no admin envia a comanda para o destino salvo. A opção se aplica às próximas confirmações.
 
 Para atualizar um agente instalado pelo ZIP no mesmo computador, extraia a versão nova e execute o `Instalar.cmd` como administrador. O instalador reutiliza a configuração anterior. Confira a versão impressa no teste. Para parear novamente neste mesmo computador, execute `Instalar.cmd -Reconnect` em um terminal elevado. O novo pareamento revoga a chave anterior e requer selecionar o destino e habilitar as impressões novamente. **Desconectar computador** revoga o acesso dele. Comandas reais pendentes continuam disponíveis para o próximo agente.
@@ -51,9 +51,9 @@ Para atualizar um agente instalado pelo ZIP no mesmo computador, extraia a vers�
 - Em **Pedidos**, **Comanda atrasada** aparece após 30 segundos na fila ou na primeira falha de conexão anterior ao envio. **Conferir na cozinha** indica que a comanda pode ter saído. Clique no código para abrir o pedido. Os avisos consultam a última via de cada delivery em andamento e se atualizam a cada quatro segundos.
 - **Na fila da cozinha** indica que o pedido está salvo. Se persistir, confira a conexão e a tarefa `Seu Paulo - Comandas da cozinha`. A falta de internet ou de energia no computador atrasa a impressão. Ao voltar, o agente busca os trabalhos pendentes de pedidos ainda ativos.
 - **Enviada à impressora** indica aceite dos bytes pelo destino local. Em uma fila Windows, a bobina pode acabar depois do aceite. Confira o spooler e o papel antes de pedir outra via.
-- **Confira na cozinha** aparece após falha durante o envio ou após dois minutos sem confirmação do agente. A via original sai da repetição automática. Após conferir o papel, o atendente pode solicitar **Reimprimir comanda** no detalhe do pedido. A segunda via é identificada no papel.
+- **Confira na cozinha** aparece após falha durante o envio ou após dois minutos sem confirmação do agente. A via original sai da repetição automática. Após conferir o papel, o atendente pode solicitar **Reimprimir vias do pedido** no detalhe do pedido. A segunda via é identificada no papel.
 - Cancelar ou finalizar o pedido retira da fila trabalhos que ainda aguardavam envio. Se a comanda já foi encaminhada, avise a cozinha em caso de cancelamento.
-- O agente imprime todos os itens, adicionais e observações. O comando ESC/POS de avanço e corte usa a posição da última linha impressa como referência e aciona a guilhotina uma vez. Confira a versão do agente e a linha **FIM DO TESTE** no papel. Verifique também uma comanda curta e outra com vários itens.
+- O avanço e corte usa a última linha de cada via como referência. No teste, confira **FIM DO TESTE** nos dois papéis e **VIA DA EMBALAGEM** no segundo. Em caso de envio interrompido, confira as duas vias antes de reimprimir. A reimpressão envia o par com a marca **REIMPRESSAO**.
 - Ao ocorrer uma falha, o painel informa a causa disponível e orienta a conferir se o computador do restaurante está na rede **SEU PAULO SYSTEM**. As versões anteriores do agente continuam imprimindo e exibem avisos genéricos até a instalação do pacote atualizado.
 
 ## Manutenção

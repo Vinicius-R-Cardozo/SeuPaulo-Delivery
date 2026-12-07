@@ -25,22 +25,44 @@ class KitchenAgentTests(unittest.TestCase):
     def actions(self):
         return [entry.args[1] for entry in self.api.update.call_args_list]
 
-    def test_single_ticket_with_wrapped_notes_and_only_cut_command(self):
+    def test_two_slips_from_legacy_snapshot_with_wrapped_notes(self):
         data = agent.receipt(self.job)
-        self.assertTrue(data.endswith(b"\x1d\x56\x42\x30"))
-        text = data[:-len(agent.FEED_AND_CUT)].decode("ascii")
-        self.assertTrue(all(len(line) <= 42 for line in text.splitlines()))
-        for value in ("DELIVERY #AB12", "2x Feijao", "+ Farofa", "OBS: Sem cebola"):
-            self.assertIn(value, text)
-        self.assertNotIn("\x1b", text)
-        self.assertNotIn("REIMPRESSAO", text)
+        kitchen, bag, end = data.split(agent.FEED_AND_CUT)
+        self.assertEqual(end, b"")
+        self.assertIn(b"VIA DA EMBALAGEM", bag)
+        for slip in (kitchen, bag):
+            self.assertTrue(all(len(line) <= 42 for line in slip.splitlines()))
+            for value in (b"DELIVERY #AB12", b"2x Feijao", b"+ Farofa", b"OBS: Sem cebola"):
+                self.assertIn(value, slip)
+            self.assertNotIn(b"\x1b", slip)
+            self.assertNotIn(b"REIMPRESSAO", slip)
+        self.assertNotIn(b"Cobrar", bag)
         self.job["copy"] = 1
-        self.assertIn(b"REIMPRESSAO 1", agent.receipt(self.job))
+        self.assertEqual(agent.receipt(self.job).count(b"REIMPRESSAO 1"), 2)
+
+    def test_bag_customer_totals_and_collection(self):
+        ticket = self.job["ticket"]
+        ticket["items"][0]["unitPrice"] = 18.45
+        bag = ticket["bag"] = {
+            "customer": "Ana Silva", "address": {"street": "Rua B", "number": "77", "reference": "Portão azul"},
+            "subtotal": 36.90, "discount": 4, "delivery_fee": 8, "total": 40.90,
+            "payment_method": "pix", "payment_status": "approved", "confirmed_at": "07/12 11:00",
+        }
+        kitchen, slip, _ = agent.receipt(self.job).split(agent.FEED_AND_CUT)
+        for value in (b"Ana Silva", b"Rua B, 77", b"Portao azul", b"2x Feijao  R$ 36,90",
+                      b"-R$ 4,00", b"R$ 8,00", b"R$ 40,90", b"Pagamento: Pix",
+                      b"Cobrar na entrega: R$ 0,00", b"Aceito em: 07/12 11:00"):
+            self.assertIn(value, slip)
+            self.assertNotIn(value, kitchen)
+        bag.update(payment_method="cash", payment_status="pending", change_for=50)
+        slip = agent.receipt(self.job).split(agent.FEED_AND_CUT)[1]
+        self.assertIn(b"Cobrar na entrega: R$ 40,90", slip)
+        self.assertIn(b"Troco para: R$ 50,00", slip)
 
     def test_short_and_long_tickets_cut_once_after_last_line_over_tcp(self):
         with socketserver.TCPServer(("127.0.0.1", 0), Receiver) as receiver:
             receiver.lock = threading.Lock()
-            receiver.receipts = deque(maxlen=3)
+            receiver.receipts = deque(maxlen=4)
             receiver.timeout = 2
             host, port = receiver.server_address
             self.job["destination"] = {"mode": "tcp", "host": host, "port": port}
@@ -49,15 +71,18 @@ class KitchenAgentTests(unittest.TestCase):
                 items[-1]["notes"] = "Ultima observacao"
                 self.job["ticket"]["items"] = items
                 expected = agent.receipt(self.job)
-                self.assertEqual(expected.count(b"\x1dV"), 1)
+                self.assertEqual(expected.count(b"\x1dV"), 2)
                 self.assertTrue(expected.endswith(b"Ultima observacao\n" + agent.FEED_AND_CUT))
                 agent.process_one(self.api, {})
                 receiver.handle_request()
 
         self.assertEqual(self.actions(), ["begin", "sent", "begin", "sent"])
-        self.assertEqual(len(receiver.receipts), 2)
-        long_receipt, short_receipt = receiver.receipts
-        self.assertGreater(long_receipt[1], short_receipt[1])
+        self.assertEqual(len(receiver.receipts), 4)
+        long_bag, long_kitchen, short_bag, short_kitchen = receiver.receipts
+        for longer, shorter in ((long_bag, short_bag), (long_kitchen, short_kitchen)):
+            self.assertGreater(longer[1], shorter[1])
+        self.assertIn("VIA DA EMBALAGEM", long_bag[3])
+        self.assertNotIn("VIA DA EMBALAGEM", long_kitchen[3])
         for _, _, cut, text in receiver.receipts:
             self.assertTrue(cut)
             self.assertTrue(text.endswith("OBS: Ultima observacao"))

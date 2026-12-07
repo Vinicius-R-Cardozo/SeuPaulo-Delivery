@@ -30,15 +30,19 @@ class Receiver(socketserver.BaseRequestHandler):
             return
         if not data or len(data) > 65536:
             return
-        trailer = next((command for command in (
-            FEED_AND_CUT, b"\x1b2\x1bd\x08\x1dV\x00", b"\x1dV\x00"
-        ) if data.endswith(command)), b"")
-        cut = bool(trailer)
-        body = data[:-len(trailer)] if cut else data
-        text = "".join(chr(b) if 32 <= b <= 126 or b == 10 else "?" for b in body)
-        stamp = datetime.now().strftime("%H:%M:%S")
+        parts = data.split(FEED_AND_CUT)
         with self.server.lock:
-            self.server.receipts.appendleft((stamp, len(data), cut, text.rstrip()))
+            for index, body in enumerate(parts):
+                if not body:
+                    continue
+                trailer = FEED_AND_CUT if index < len(parts) - 1 else b""
+                if not trailer:
+                    trailer = next((cmd for cmd in (b"\x1b2\x1bd\x08\x1dV\x00", b"\x1dV\x00")
+                                    if body.endswith(cmd)), b"")
+                    body = body.removesuffix(trailer)
+                text = "".join(chr(b) if 32 <= b <= 126 or b == 10 else "?" for b in body)
+                self.server.receipts.appendleft((datetime.now().strftime("%H:%M:%S"),
+                                                 len(body) + len(trailer), bool(trailer), text.rstrip()))
 
 
 def test_local(address):

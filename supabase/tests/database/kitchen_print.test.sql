@@ -34,6 +34,8 @@ begin
   update kitchen_print.jobs set created_at=now() where id=original;
   job := public.claim_kitchen_ticket();
   perform pg_temp.check_that(job->'ticket'->>'code'='#QA1' and job->>'copy'='0','original após aceite');
+  perform pg_temp.check_that(job->'ticket'->'bag' @> '{"customer":"QA","total":1,"payment_method":"cash"}'
+    and job->'ticket'->'bag'->>'confirmed_at' is not null,'embalagem acompanha o mesmo aceite');
   perform pg_temp.check_that(public.claim_kitchen_ticket() is null,'reserva exclusiva');
   perform pg_temp.check_that(public.update_kitchen_ticket((job->>'lease')::uuid,'retry','tcp_refused'),'falha anterior ao envio');
   perform pg_temp.check_that(exists(select from public.kitchen_order_alerts()

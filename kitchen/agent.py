@@ -13,12 +13,14 @@ import time
 import unicodedata
 import urllib.error
 import urllib.request
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from urllib.parse import urlsplit
 
 
-AGENT_VERSION = "1.2.0"
+AGENT_VERSION = "1.3.0"
+WIDTH = 42
 # GS V 66 is the Elgin i9 feed-and-cut command. Advance to the blade
 # plus 48 vertical motion units to leave a margin below the last line.
 FEED_AND_CUT = b"\x1d\x56\x42\x30"
@@ -31,33 +33,87 @@ def plain(value):
                             for c in normalized if not unicodedata.combining(c)).split())
 
 
-def receipt(job):
-    ticket = job["ticket"]
-    width = 42
-    code = plain(ticket["code"])
-    lines = ["SEU PAULO BUTECO".center(width), ("DELIVERY " + code).center(width)]
-    is_test = code in ("#TESTE", "#TESTE-LOCAL")
-    if is_test:
-        lines.append(f"AGENTE {AGENT_VERSION}".center(width))
-    if job["copy"]:
-        lines.append(("REIMPRESSAO " + str(job["copy"])).center(width))
-    lines.extend(["-" * width, "PEDIDO EM: " + plain(ticket["ordered_at"]), "-" * width])
-    if not ticket["items"]:
+def money(value, quantity=1):
+    try:
+        amount = (Decimal(str(value)) * quantity).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if amount.is_finite() and amount >= 0:
+            return "R$ " + f"{amount:.2f}".replace(".", ",")
+    except (InvalidOperation, ValueError):
+        pass
+    return None
+
+
+def item_lines(items, priced=False):
+    if not items:
         raise ValueError("Pedido sem itens")
-    for item in ticket["items"]:
+    lines = []
+    for item in items:
         name = plain(item["product"]["name"])
         quantity = int(item["quantity"])
         if not name or quantity < 1:
             raise ValueError("Item incompleto")
-        lines.extend(textwrap.wrap(f"{quantity}x {name}", width, subsequent_indent="   "))
+        price = money(item.get("unitPrice"), quantity) if priced else None
+        description = f"{quantity}x {name}" + (f"  {price}" if price else "")
+        lines.extend(textwrap.wrap(description, WIDTH, subsequent_indent="   "))
         for addon in item.get("addons") or []:
-            lines.extend(textwrap.wrap("   + " + plain(addon["optionName"]), width, subsequent_indent="     "))
+            lines.extend(textwrap.wrap("   + " + plain(addon["optionName"]), WIDTH, subsequent_indent="     "))
         if item.get("notes"):
-            lines.extend(textwrap.wrap("   OBS: " + plain(item["notes"]), width, subsequent_indent="        "))
+            lines.extend(textwrap.wrap("   OBS: " + plain(item["notes"]), WIDTH, subsequent_indent="        "))
         lines.append("")
+    return lines
+
+
+def bag_lines(ticket):
+    bag = ticket.get("bag") or {}
+    lines = [line.center(WIDTH) for line in textwrap.wrap(plain(bag.get("customer") or ""), WIDTH)]
+    addr = bag.get("address") or {}
+    for fields, separator in [(("street", "number"), ", "), (("complement",), ""),
+                              (("neighborhood", "city", "state"), " - ")]:
+        line = separator.join(plain(addr[key]) for key in fields if addr.get(key))
+        lines.extend(textwrap.wrap(line, WIDTH))
+    if addr.get("reference"):
+        lines.extend(textwrap.wrap("Ref.: " + plain(addr["reference"]), WIDTH))
+    lines.append("-" * WIDTH)
+    lines.extend(item_lines(ticket["items"], priced=True))
+    for label, key in [("Subtotal", "subtotal"), ("Desconto", "discount"),
+                       ("Taxa de entrega", "delivery_fee"), ("TOTAL", "total")]:
+        value = money(bag.get(key))
+        if value and not (key == "discount" and value == "R$ 0,00"):
+            if key == "discount":
+                value = "-" + value
+            lines.append(label + value.rjust(WIDTH - len(label)))
+    method = {"pix": "Pix", "card": "Cartao", "cash": "Dinheiro"}.get(bag.get("payment_method"))
+    if method:
+        lines.append("Pagamento: " + method)
+    if bag.get("payment_status") == "approved":
+        lines.extend(["Pagamento aprovado", "Cobrar na entrega: R$ 0,00"])
+    elif method == "Dinheiro" and bag.get("payment_status") == "pending" and money(bag.get("total")):
+        lines.append("Cobrar na entrega: " + money(bag["total"]))
+        change_for = money(bag.get("change_for"))
+        if change_for:
+            lines.append("Troco para: " + change_for)
+    if bag.get("confirmed_at"):
+        lines.append("Aceito em: " + plain(bag["confirmed_at"]))
+    return lines
+
+
+def receipt(job):
+    ticket = job["ticket"]
+    code = plain(ticket["code"])
+    header = ["SEU PAULO BUTECO".center(WIDTH), ("DELIVERY " + code).center(WIDTH)]
+    is_test = code in ("#TESTE", "#TESTE-LOCAL")
     if is_test:
-        lines.extend(["FIM DO TESTE".center(width), ""])
-    return "\n".join(lines).encode("ascii") + FEED_AND_CUT
+        header.append(f"AGENTE {AGENT_VERSION}".center(WIDTH))
+    if job["copy"]:
+        header.append(f"REIMPRESSAO {int(job['copy'])}".center(WIDTH))
+    kitchen = header + ["-" * WIDTH, "PEDIDO EM: " + plain(ticket["ordered_at"]), "-" * WIDTH]
+    kitchen.extend(item_lines(ticket["items"]))
+    bag = header + ["VIA DA EMBALAGEM".center(WIDTH), "-" * WIDTH] + bag_lines(ticket)
+    if is_test:
+        for lines in (kitchen, bag):
+            lines.append("FIM DO TESTE".center(WIDTH))
+    return b"".join(("\n".join(lines).rstrip() + "\n").encode("ascii") + FEED_AND_CUT
+                    for lines in (kitchen, bag))
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
