@@ -202,6 +202,8 @@ export interface LatLng {
   lng: number;
 }
 
+export type DeliveryOffer = Pick<Order, 'id' | 'code' | 'deliveryFee' | 'driverPayout' | 'etaMinutes'>;
+
 export interface Order {
   id: string;
   code: string; // código curto legível: #A1B2

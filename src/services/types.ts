@@ -3,6 +3,7 @@ import type {
   AppNotification,
   Category,
   Coupon,
+  DeliveryOffer,
   Driver,
   Order,
   OrderStatus,
@@ -148,8 +149,8 @@ export interface DataRepository {
   getOrdersByCustomer(customerId: string): Promise<Order[]>;
   getOrdersByDriver(driverId: string): Promise<Order[]>;
   getAllOrders(): Promise<Order[]>;
-  /** pedidos prontos e ainda sem entregador atribuído */
-  getAvailableDeliveries(): Promise<Order[]>;
+  /** Ofertas de entrega confirmadas e ainda sem entregador. */
+  getAvailableDeliveries(): Promise<DeliveryOffer[]>;
   updateOrderStatus(id: string, status: OrderStatus, note?: string): Promise<Order>;
   cancelOrder(id: string, reason?: string): Promise<Order>;
   /** Código de entrega do pedido — só o cliente dono consegue ler (RLS). */
@@ -202,5 +203,6 @@ export interface DataRepository {
   /* ---- Realtime ---- */
   subscribeOrder(orderId: string, cb: (order: Order | null) => void): Unsubscribe;
   subscribeOrders(cb: (orders: Order[]) => void): Unsubscribe;
-  subscribeAvailableDeliveries(cb: (orders: Order[]) => void): Unsubscribe;
+  subscribeDriverOrders(driverId: string, cb: (orders: Order[]) => void): Unsubscribe;
+  subscribeAvailableDeliveries(cb: (offers: DeliveryOffer[]) => void): Unsubscribe;
 }

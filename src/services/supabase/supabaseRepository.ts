@@ -8,6 +8,7 @@ import type {
   Category,
   CnhInfo,
   Coupon,
+  DeliveryOffer,
   Driver,
   DriverApplication,
   DriverPayoutStatus,
@@ -680,18 +681,16 @@ class SupabaseRepository implements DataRepository {
     if (error) throw new Error(error.message);
     return data.map(toOrder);
   }
-  async getAvailableDeliveries(): Promise<Order[]> {
-    const { data: { session } } = await this.sb.auth.getSession();
-    if (!session) return [];
-    const { data, error } = await this.sb
-      .from('orders')
-      .select('*')
-      .is('driver_id', null)
-      .neq('customer_id', session.user.id)
-      .in('status', ['confirmed','preparing','ready'])
-      .eq('fulfillment', 'delivery');
+  async getAvailableDeliveries(): Promise<DeliveryOffer[]> {
+    const { data, error } = await this.sb.rpc('available_delivery_offers');
     if (error) throw new Error(error.message);
-    return data.map(toOrder);
+    return (data as Row[]).map(offer => ({
+      id: offer.id as string,
+      code: offer.code as string,
+      deliveryFee: Number(offer.delivery_fee),
+      driverPayout: offer.driver_payout == null ? null : Number(offer.driver_payout),
+      etaMinutes: (offer.eta_minutes as number | null) ?? null,
+    }));
   }
 
   async updateOrderStatus(id: string, status: OrderStatus, note?: string): Promise<Order> {
@@ -933,7 +932,7 @@ class SupabaseRepository implements DataRepository {
 
   /* ---- Realtime ---- */
   private tableFeed<T>(
-    table: 'orders' | 'drivers',
+    table: 'orders' | 'drivers' | null,
     name: string,
     read: () => Promise<T>,
     cb: (value: T) => void,
@@ -958,9 +957,9 @@ class SupabaseRepository implements DataRepository {
       }
     };
     // A próxima tela pode assinar o mesmo filtro antes de o canal anterior sair.
-    const channel = this.sb.channel(`${name}:${++this.realtimeSubscriptionId}`)
+    const channel = table ? this.sb.channel(`${name}:${++this.realtimeSubscriptionId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table, filter }, refresh)
-      .subscribe(state => { if (state === 'SUBSCRIBED') void refresh(); });
+      .subscribe(state => { if (state === 'SUBSCRIBED') void refresh(); }) : null;
     void refresh();
     const timer = window.setInterval(refresh, fallbackMs);
     document.addEventListener('visibilitychange', refresh);
@@ -970,7 +969,7 @@ class SupabaseRepository implements DataRepository {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
       window.removeEventListener('online', refresh);
-      void this.sb.removeChannel(channel);
+      if (channel) void this.sb.removeChannel(channel);
     };
   }
   subscribeDriver(id: string, cb: (driver: Driver | null) => void): Unsubscribe {
@@ -982,8 +981,12 @@ class SupabaseRepository implements DataRepository {
   subscribeOrders(cb: (orders: Order[]) => void): Unsubscribe {
     return this.tableFeed('orders', 'orders:all', () => this.getAllOrders(), cb);
   }
-  subscribeAvailableDeliveries(cb: (orders: Order[]) => void): Unsubscribe {
-    return this.tableFeed('orders', 'orders:available', () => this.getAvailableDeliveries(), cb, undefined, 4000);
+  subscribeDriverOrders(driverId: string, cb: (orders: Order[]) => void): Unsubscribe {
+    return this.tableFeed('orders', 'orders:driver:' + driverId, () => this.getOrdersByDriver(driverId), cb, 'driver_id=eq.' + driverId);
+  }
+  subscribeAvailableDeliveries(cb: (offers: DeliveryOffer[]) => void): Unsubscribe {
+    // As ofertas são projetadas pelo RPC e nunca transportam eventos da tabela de pedidos.
+    return this.tableFeed(null, 'orders:available', () => this.getAvailableDeliveries(), cb, undefined, 4000);
   }
 }
 

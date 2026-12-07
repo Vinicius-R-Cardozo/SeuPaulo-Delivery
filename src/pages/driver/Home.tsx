@@ -1,18 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Power, Package, Wallet, MapPin, Navigation, Clock, CircleCheck } from 'lucide-react';
+import { Power, Package, Wallet, MapPin, Clock, CircleCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDriver } from '@/hooks/useDriver';
 import { repository } from '@/services';
-import type { Order } from '@/types';
+import type { DeliveryOffer, Order } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { FullScreenLoader } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { OrderStatusBadge } from '@/components/ui/StatusBadge';
 import { useToast } from '@/providers/ToastProvider';
 import { driverEarning } from '@/utils/driverPayout';
-import { formatBRL, formatKm } from '@/utils/format';
-import { haversineKm } from '@/utils/geo';
+import { formatBRL } from '@/utils/format';
 import { RESTAURANT } from '@/data/restaurant';
 import { cn } from '@/utils/cn';
 import { ApplicationStatus } from './ApplicationStatus';
@@ -23,27 +22,23 @@ export function DriverHome() {
   const toast = useToast();
   const { driver, loading, setDriver } = useDriver();
 
-  const [available, setAvailable] = useState<Order[]>([]);
+  const [available, setAvailable] = useState<DeliveryOffer[]>([]);
   const [myOrders, setMyOrders] = useState<Order[]>([]);
   const [accepting, setAccepting] = useState<string | null>(null);
 
   const canViewOffers = driver?.status === 'approved' && driver.online;
   useEffect(() => {
-    if (!canViewOffers) {
-      setAvailable([]);
-      return;
-    }
+    setAvailable([]);
+    if (!canViewOffers) return;
     const unsub = repository.subscribeAvailableDeliveries(setAvailable);
     return unsub;
   }, [driver?.id, canViewOffers]);
 
   useEffect(() => {
-    if (!profile) return;
-    const unsub = repository.subscribeOrders((all) => {
-      setMyOrders(all.filter((o) => o.driverId === profile.id));
-    });
-    return unsub;
-  }, [profile]);
+    setMyOrders([]);
+    if (!profile?.id) return;
+    return repository.subscribeDriverOrders(profile.id, setMyOrders);
+  }, [profile?.id]);
 
   const toggleOnline = async () => {
     if (!driver) return;
@@ -54,7 +49,7 @@ export function DriverHome() {
     }
   };
 
-  const accept = async (order: Order) => {
+  const accept = async (order: DeliveryOffer) => {
     if (!profile) return;
     setAccepting(order.id);
     try {
@@ -165,54 +160,43 @@ export function DriverHome() {
           <EmptyState emoji="📭" title="Nenhum pedido agora" description="Entregas de outros clientes aparecem aqui assim que a loja confirma o pedido." />
         ) : (
           <div className="space-y-3">
-            {available.map((o) => {
-              const km = o.address
-                ? haversineKm(RESTAURANT.location, { lat: o.address.lat, lng: o.address.lng })
-                : 0;
-              return (
-                <div key={o.id} className="card p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-sm font-semibold text-cream">{o.code}</span>
-                    <span className="font-mono text-sm font-bold text-amber">
-                      {formatBRL(driverEarning(o))}
-                    </span>
-                  </div>
-                  <div className="mt-3 space-y-2 text-sm">
-                    <p className="flex items-start gap-2 text-cream-3">
-                      <MapPin size={15} className="mt-0.5 shrink-0 text-brand-2" />
-                      <span>
-                        <span className="font-medium text-cream">Retirar:</span> {RESTAURANT.name}
-                      </span>
-                    </p>
-                    <p className="flex items-start gap-2 text-cream-3">
-                      <Navigation size={15} className="mt-0.5 shrink-0 text-success" />
-                      <span>
-                        <span className="font-medium text-cream">Entregar:</span>{' '}
-                        {o.address?.street}, {o.address?.number} — {o.address?.neighborhood}
-                      </span>
-                    </p>
-                    <p className="flex items-center gap-2 text-xs text-cream-3">
-                      <Clock size={13} /> {formatKm(km)} · ~{o.etaMinutes ?? 15} min
-                    </p>
-                  </div>
-                  <div className="mt-3 flex gap-2">
-                    <Button variant="ghost" fullWidth size="sm" disabled>
-                      Recusar
-                    </Button>
-                    <Button
-                      variant="amber"
-                      fullWidth
-                      size="sm"
-                      disabled={myActive.length > 0}
-                      loading={accepting === o.id}
-                      onClick={() => accept(o)}
-                    >
-                      Aceitar entrega
-                    </Button>
-                  </div>
+            {available.map((o) => (
+              <div key={o.id} className="card p-4">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-sm font-semibold text-cream">{o.code}</span>
+                  <span className="font-mono text-sm font-bold text-amber">
+                    {formatBRL(driverEarning(o))}
+                  </span>
                 </div>
-              );
-            })}
+                <div className="mt-3 space-y-2 text-sm">
+                  <p className="flex items-start gap-2 text-cream-3">
+                    <MapPin size={15} className="mt-0.5 shrink-0 text-brand-2" />
+                    <span>
+                      <span className="font-medium text-cream">Retirar:</span> {RESTAURANT.name}
+                    </span>
+                  </p>
+                  <p className="flex items-center gap-2 text-xs text-cream-3">
+                    <Clock size={13} /> ~{o.etaMinutes ?? 15} min
+                  </p>
+                  <p className="text-xs text-cream-3">O endereço aparece ao aceitar a entrega.</p>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <Button variant="ghost" fullWidth size="sm" disabled>
+                    Recusar
+                  </Button>
+                  <Button
+                    variant="amber"
+                    fullWidth
+                    size="sm"
+                    disabled={myActive.length > 0}
+                    loading={accepting === o.id}
+                    onClick={() => accept(o)}
+                  >
+                    Aceitar entrega
+                  </Button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </section>
