@@ -4,6 +4,7 @@ import type { Product } from '@/types';
 import { formatBRL } from '@/utils/format';
 import { useCart } from '@/contexts/CartContext';
 import { isProductAvailableToday } from '@/hooks/useMenuWeekday';
+import { useCheckBeverages } from '@/hooks/useCheckBeverages';
 import { useToast } from '@/providers/ToastProvider';
 import { Badge } from '@/components/ui/Badge';
 import { cn } from '@/utils/cn';
@@ -13,13 +14,14 @@ export function ProductCard({ product }: { product: Product }) {
   const navigate = useNavigate();
   const { addItem } = useCart();
   const toast = useToast();
+  const checkBeverages = useCheckBeverages();
 
   const hasPhoto = product.image && product.image !== '/mark.png';
   const needsCustomization = product.addonGroups.some((g) => g.required);
 
   const open = () => navigate(`/app/produto/${product.id}`);
 
-  const quickAdd = (e: React.MouseEvent) => {
+  const quickAdd = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!isProductAvailableToday(product)) {
       toast.error('Este produto está indisponível no momento.');
@@ -29,6 +31,7 @@ export function ProductCard({ product }: { product: Product }) {
       open();
       return;
     }
+    if (!await checkBeverages([product])) return;
     addItem({ product, quantity: 1, addons: [] });
     toast.success(`${product.name} adicionado 🍽️`);
   };

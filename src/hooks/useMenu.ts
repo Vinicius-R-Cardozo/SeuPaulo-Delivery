@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Category, Product } from '@/types';
 import { repository } from '@/services';
-import { isProductAvailableToday, useMenuWeekday } from './useMenuWeekday';
+import { isProductAvailableToday, useMenuPeriod } from './useMenuWeekday';
 
 /** Carrega categorias e produtos do cardápio. */
 export function useMenu() {
-  const weekday = useMenuWeekday();
+  const period = useMenuPeriod();
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -29,11 +29,11 @@ export function useMenu() {
     return () => {
       active = false;
     };
-  }, [weekday]);
+  }, [period]);
 
   const availableProducts = useMemo(
-    () => products.filter((product) => isProductAvailableToday(product, weekday)),
-    [products, weekday],
+    () => products.filter((product) => isProductAvailableToday(product)),
+    [products, period],
   );
 
   const sections = useMemo(() => {

@@ -11,18 +11,28 @@ function currentWeekday() {
   return weekdays.indexOf(barDay.format(new Date()));
 }
 
-export function useMenuWeekday() {
-  const [weekday, setWeekday] = useState(currentWeekday);
+// Todas as mudanças de expediente da casa caem na hora cheia ou na meia hora.
+const halfHour = 30 * 60_000;
+const currentPeriod = () => Math.floor(Date.now() / halfHour);
+
+export function useMenuPeriod() {
+  const [period, setPeriod] = useState(currentPeriod);
   useEffect(() => {
-    const refresh = () => setWeekday(currentWeekday());
-    const interval = window.setInterval(refresh, 60_000);
+    let timer: number;
+    const refresh = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      setPeriod(currentPeriod());
+      timer = window.setTimeout(refresh, halfHour - Date.now() % halfHour);
+    };
+    refresh();
     document.addEventListener('visibilitychange', refresh);
     return () => {
-      window.clearInterval(interval);
+      window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
   }, []);
-  return weekday;
+  return period;
 }
 
 export function isProductAvailableToday(product: Product, weekday = currentWeekday()) {

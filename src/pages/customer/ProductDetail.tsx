@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check } from 'lucide-react';
 import type { AddonGroup, Product, SelectedAddon } from '@/types';
 import { repository } from '@/services';
 import { useCart } from '@/contexts/CartContext';
-import { isProductAvailableToday, useMenuWeekday } from '@/hooks/useMenuWeekday';
+import { useCheckBeverages } from '@/hooks/useCheckBeverages';
+import { isProductAvailableToday, useMenuPeriod } from '@/hooks/useMenuWeekday';
 import { useToast } from '@/providers/ToastProvider';
 import { Button } from '@/components/ui/Button';
 import { QuantityStepper } from '@/components/ui/QuantityStepper';
@@ -21,7 +22,9 @@ export function ProductDetail() {
   const navigate = useNavigate();
   const { addItem } = useCart();
   const toast = useToast();
-  const weekday = useMenuWeekday();
+  const checkBeverages = useCheckBeverages();
+  const period = useMenuPeriod();
+  const selectionKey = useRef('');
 
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
@@ -34,6 +37,10 @@ export function ProductDetail() {
     repository.getProduct(id!).then((p) => {
       if (!active) return;
       setProduct(p);
+      const nextKey = p ? JSON.stringify([p.id, p.addonGroups]) : '';
+      setLoading(false);
+      if (selectionKey.current === nextKey) return;
+      selectionKey.current = nextKey;
       // Pré-seleciona a 1ª opção de grupos single obrigatórios.
       const initial: Selections = {};
       p?.addonGroups.forEach((g) => {
@@ -41,12 +48,11 @@ export function ProductDetail() {
         else initial[g.id] = [];
       });
       setSelections(initial);
-      setLoading(false);
     });
     return () => {
       active = false;
     };
-  }, [id, weekday]);
+  }, [id, period]);
 
   const toggle = (group: AddonGroup, optionId: string) => {
     setSelections((prev) => {
@@ -84,7 +90,7 @@ export function ProductDetail() {
     });
   }, [product, selections]);
 
-  const add = () => {
+  const add = async () => {
     if (!product || !isProductAvailableToday(product)) {
       toast.error('Este produto está indisponível no momento.');
       return;
@@ -93,13 +99,14 @@ export function ProductDetail() {
       toast.error(`Escolha: ${missing.map((g) => g.name).join(', ')}`);
       return;
     }
+    if (!await checkBeverages([product])) return;
     addItem({ product, quantity, addons: selectedAddons, notes: notes.trim() || undefined });
     toast.success(`${product.name} adicionado ao carrinho 🛒`);
     navigate(-1);
   };
 
   if (loading) return <FullScreenLoader />;
-  if (!product || !isProductAvailableToday(product, weekday))
+  if (!product || !isProductAvailableToday(product))
     return (
       <EmptyState
         emoji="🤔"

@@ -3,6 +3,7 @@ import { RefreshCw, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCustomerOrders } from '@/hooks/useOrders';
 import { useCart } from '@/contexts/CartContext';
+import { useCheckBeverages } from '@/hooks/useCheckBeverages';
 import { useToast } from '@/providers/ToastProvider';
 import { OrderStatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -17,9 +18,11 @@ export function Orders() {
   const { orders, loading } = useCustomerOrders(profile?.id);
   const { addItem } = useCart();
   const toast = useToast();
+  const checkBeverages = useCheckBeverages();
 
-  const reorder = (order: Order, e: React.MouseEvent) => {
+  const reorder = async (order: Order, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!await checkBeverages(order.items.map(item => item.product))) return;
     order.items.forEach((item) =>
       addItem({
         product: item.product,
