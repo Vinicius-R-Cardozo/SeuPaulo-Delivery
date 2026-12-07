@@ -926,13 +926,22 @@ class SupabaseRepository implements DataRepository {
     if (error) throw new Error(error.message);
     return data.map(toNotification);
   }
-  async markNotificationRead(id: string): Promise<void> {
-    await this.sb.from('notifications').update({ read: true }).eq('id', id);
+  subscribeNotifications(userId: string, cb: (items: AppNotification[]) => void): Unsubscribe {
+    return this.tableFeed('notifications', 'bell:' + userId, () => this.getNotifications(userId),
+      cb, 'user_id=eq.' + userId, 60000);
+  }
+  async markNotificationsRead(userId: string, ids: string[]): Promise<void> {
+    // Limit the URL size and update only notifications the user actually saw.
+    for (let i = 0; i < ids.length; i += 100) {
+      const { error } = await this.sb.from('notifications').update({ read: true })
+        .eq('user_id', userId).in('id', ids.slice(i, i + 100));
+      if (error) throw error;
+    }
   }
 
   /* ---- Realtime ---- */
   private tableFeed<T>(
-    table: 'orders' | 'drivers' | null,
+    table: 'orders' | 'drivers' | 'notifications' | null,
     name: string,
     read: () => Promise<T>,
     cb: (value: T) => void,

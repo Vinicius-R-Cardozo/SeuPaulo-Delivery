@@ -198,7 +198,8 @@ export interface DataRepository {
 
   /* ---- Notificações ---- */
   getNotifications(userId: string): Promise<AppNotification[]>;
-  markNotificationRead(id: string): Promise<void>;
+  subscribeNotifications(userId: string, cb: (items: AppNotification[]) => void): Unsubscribe;
+  markNotificationsRead(userId: string, ids: string[]): Promise<void>;
 
   /* ---- Realtime ---- */
   subscribeOrder(orderId: string, cb: (order: Order | null) => void): Unsubscribe;

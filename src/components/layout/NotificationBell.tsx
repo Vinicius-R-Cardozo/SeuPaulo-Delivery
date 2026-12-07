@@ -9,21 +9,15 @@ import { cn } from '@/utils/cn';
 /** Sino de notificações com contagem de não lidas e painel. */
 export function NotificationBell() {
   const { profile } = useAuth();
+  return profile ? <UserBell key={profile.id} userId={profile.id} /> : null;
+}
+
+function UserBell({ userId }: { userId: string }) {
   const [items, setItems] = useState<AppNotification[]>([]);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!profile) return;
-    let active = true;
-    const load = () => repository.getNotifications(profile.id).then((n) => active && setItems(n));
-    load();
-    const t = setInterval(load, 4000);
-    return () => {
-      active = false;
-      clearInterval(t);
-    };
-  }, [profile]);
+  useEffect(() => repository.subscribeNotifications(userId, setItems), [userId]);
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -36,8 +30,13 @@ export function NotificationBell() {
   const unread = items.filter((n) => !n.read).length;
 
   const markAll = async () => {
-    await Promise.all(items.filter((n) => !n.read).map((n) => repository.markNotificationRead(n.id)));
-    setItems((prev) => prev.map((n) => ({ ...n, read: true })));
+    const ids = new Set(items.filter(n => !n.read).map(n => n.id));
+    try {
+      await repository.markNotificationsRead(userId, [...ids]);
+      setItems(prev => prev.map(n => ids.has(n.id) ? { ...n, read: true } : n));
+    } catch {
+      // Keep failed items unread so reopening the bell can retry.
+    }
   };
 
   return (
