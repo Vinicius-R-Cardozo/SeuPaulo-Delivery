@@ -5,6 +5,7 @@ import type {
   Coupon,
   DeliveryOffer,
   Driver,
+  DriverVehicle,
   Order,
   OrderStatus,
   Product,
@@ -176,7 +177,9 @@ export interface DataRepository {
   getDriver(id: string): Promise<Driver | null>;
   subscribeDriver(id: string, cb: (driver: Driver | null) => void): Unsubscribe;
   setDriverStatus(id: string, status: DriverStatus): Promise<Driver>;
-  setDriverOnline(id: string, online: boolean): Promise<Driver>;
+  getDriverVehicles(driverId: string): Promise<DriverVehicle[]>;
+  submitVehicle(driverId: string, vehicle: Pick<DriverVehicle, 'vehicle_type' | 'model' | 'plate' | 'color' | 'model_year' | 'bike_kind'>, documents: CapturedMedia[]): Promise<void>;
+  setDriverOnline(id: string, online: boolean, vehicleId?: string): Promise<Driver>;
   setDriverLocation(id: string, location: LatLng): Promise<Driver>;
 
   /* ---- Cadastro/onboarding de entregador ---- */

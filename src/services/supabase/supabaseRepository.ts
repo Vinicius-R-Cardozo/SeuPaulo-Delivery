@@ -10,6 +10,7 @@ import type {
   Coupon,
   DeliveryOffer,
   Driver,
+  DriverVehicle,
   DriverApplication,
   DriverPayoutStatus,
   DriverTransfer,
@@ -122,6 +123,7 @@ function toCoupon(r: Row): Coupon {
 function toDriver(r: Row): Driver {
   return {
     id: r.id as string,
+    selectedVehicleId: (r.selected_vehicle_id as string | null) ?? null,
     vehicleType: r.vehicle_type as Driver['vehicleType'],
     plate: r.plate as string,
     model: r.model as string,
@@ -750,7 +752,37 @@ class SupabaseRepository implements DataRepository {
     if (error) throw new Error(error.message);
     return toDriver(data);
   }
-  async setDriverOnline(id: string, online: boolean): Promise<Driver> {
+  async getDriverVehicles(driverId: string): Promise<DriverVehicle[]> {
+    const { data, error } = await this.sb.from('driver_vehicles')
+      .select('id,vehicle_type,model,color,plate,model_year,bike_kind,status,reason,original')
+      .eq('driver_id', driverId).order('created_at');
+    if (error) throw new Error('Não foi possível carregar seus veículos.');
+    return data as DriverVehicle[];
+  }
+
+  async submitVehicle(driverId: string, v: Parameters<DataRepository['submitVehicle']>[1], documents: CapturedMedia[]) {
+    const requestId = uuid();
+    for (const doc of documents) {
+      const path = `${driverId}/vehicles/${requestId}/${doc.kind}.jpg`;
+      const { error } = await this.sb.storage.from(DOCS_BUCKET)
+        .upload(path, doc.blob, { contentType: doc.mime, upsert: false });
+      if (error) throw new Error('Não foi possível enviar as fotos. Tente novamente.');
+    }
+    const { error } = await this.sb.rpc('submit_driver_vehicle', {
+      p_id: requestId, p_type: v.vehicle_type, p_model: v.model, p_color: v.color,
+      p_plate: v.plate, p_year: v.model_year, p_bike_kind: v.bike_kind,
+    });
+    if (error?.code === '23505') throw new Error('Essa placa já está cadastrada ou em análise.');
+    if (error) throw new Error(error.code === 'P0001' ? error.message : 'Não foi possível cadastrar o veículo.');
+  }
+
+  async setDriverOnline(id: string, online: boolean, vehicleId?: string): Promise<Driver> {
+    if (online) {
+      if (!vehicleId) throw new Error('Escolha um veículo aprovado.');
+      const { data, error } = await this.sb.rpc('go_online_with_vehicle', { p_vehicle_id: vehicleId }).single();
+      if (error) throw new Error(error.code === 'P0001' ? error.message : 'Não foi possível ficar online. Tente novamente.');
+      return toDriver(data as Row);
+    }
     const { data, error } = await this.sb
       .from('drivers')
       .update({ online })

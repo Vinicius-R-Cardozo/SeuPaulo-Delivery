@@ -1,3 +1,4 @@
+import { VehicleList } from './Vehicles';
 import { useState } from 'react';
 import { hasRole } from '@/utils/roles';
 import { Link, useNavigate } from 'react-router-dom';
@@ -90,7 +91,8 @@ export function DriverProfile() {
       </div>
 
       {/* Veículo */}
-      {driver && (
+      {driver?.status === 'approved' && <VehicleList driver={driver} />}
+      {driver && driver.status !== 'approved' && (
         <section className="card mb-5 p-5">
           <h2 className="display mb-3 flex items-center gap-2 text-base text-cream">
             <Bike size={18} className="text-amber" /> Veículo

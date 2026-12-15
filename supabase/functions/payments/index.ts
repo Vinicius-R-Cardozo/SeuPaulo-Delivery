@@ -3,17 +3,20 @@
 // Rotas (todas POST):
 //   /payments            ações do app com o token do usuário: start, sync, driver-onboarding,
 //                        driver-status, driver-dashboard
-//   /payments/webhook    eventos da Stripe; o evento é buscado de novo na API pelo id,
-//                        então só eventos reais da conta têm efeito
+//   /payments/webhook    eventos assinados pela Stripe
 //   /payments/process    worker chamado pelo pg_cron (repasses aos entregadores e estornos)
 //
-// Segredos: STRIPE_SECRET_KEY e, opcionais, STRIPE_CONNECT_RETURN_URL e STRIPE_DRIVER_BUSINESS_URL.
+// Segredos: STRIPE_SECRET_KEY no sandbox, STRIPE_LIVE_SECRET_KEY em produção,
+// e STRIPE_WEBHOOK_SECRET do destino do ambiente.
+// Opcionais: STRIPE_CONNECT_RETURN_URL e STRIPE_DRIVER_BUSINESS_URL.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.116.0';
+import Stripe from 'npm:stripe@23.2.0';
 
 const STRIPE_API = 'https://api.stripe.com';
 const STRIPE_V2_VERSION = '2026-10-28.preview';
 const PIX_EXPIRES_SECONDS = 30 * 60;
 const RETURN_URL_DEFAULT = 'https://www.seupaulobuteco.com.br/delivery/recebimentos';
+const webhookCrypto = Stripe.createSubtleCryptoProvider();
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -36,6 +39,17 @@ class UserError extends Error {}
 /* ------------------------------------------------------------------ Stripe */
 
 type StripeError = { error?: { message?: string; code?: string; type?: string } };
+
+function stripeSecretKey() {
+  const liveKey = Deno.env.get('STRIPE_LIVE_SECRET_KEY')?.trim();
+  if (!liveKey) return env('STRIPE_SECRET_KEY');
+  if (!/^(sk|rk)_live_/.test(liveKey)) throw new Error('Configuração ausente ou inválida: STRIPE_LIVE_SECRET_KEY');
+  return liveKey;
+}
+
+function stripeLivemode() {
+  return /^(sk|rk)_live_/.test(stripeSecretKey());
+}
 
 // Codifica objetos aninhados no formato da API v1 (a[b][c]=x, a[0]=y).
 function form(params: Record<string, unknown>, prefix = '', out = new URLSearchParams()) {
@@ -68,7 +82,7 @@ async function stripe<T = Record<string, unknown>>(method: 'GET' | 'POST', path:
 async function stripeOnce<T>(method: 'GET' | 'POST', path: string,
   params?: Record<string, unknown>, idempotencyKey?: string): Promise<T> {
   const v2 = path.startsWith('/v2/');
-  const headers: Record<string, string> = { Authorization: 'Bearer ' + env('STRIPE_SECRET_KEY') };
+  const headers: Record<string, string> = { Authorization: 'Bearer ' + stripeSecretKey() };
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
   let url = STRIPE_API + path;
   let body: string | undefined;
@@ -253,7 +267,9 @@ type V1Account = {
 };
 
 async function driverAccount(db: SupabaseClient, driverId: string) {
-  const { data } = await db.from('driver_payout_accounts').select('stripe_account_id').eq('driver_id', driverId).maybeSingle();
+  const { data, error } = await db.from('driver_payout_accounts').select('stripe_account_id')
+    .eq('driver_id', driverId).eq('livemode', stripeLivemode()).maybeSingle();
+  if (error) throw new Error('Falha ao consultar conta do entregador: ' + error.message);
   return data?.stripe_account_id as string | undefined;
 }
 
@@ -269,6 +285,7 @@ async function refreshDriverAccount(db: SupabaseClient, driverId: string, accoun
   const { error } = await db.rpc('payments_set_driver_account', {
     p_driver_id: driverId, p_account: accountId, p_transfers_enabled: transfersEnabled,
     p_details_submitted: account.details_submitted, p_due: due,
+    p_livemode: stripeLivemode(),
   });
   if (error) throw new Error('Falha ao gravar conta do entregador: ' + error.message);
   return { hasAccount: true, transfersEnabled, detailsSubmitted: account.details_submitted, pending: due.length };
@@ -303,6 +320,7 @@ async function driverOnboarding(db: SupabaseClient, user: { id: string; email?: 
     accountId = created.id;
     const { error } = await db.rpc('payments_set_driver_account', {
       p_driver_id: user.id, p_account: accountId, p_transfers_enabled: false, p_details_submitted: false, p_due: [],
+      p_livemode: stripeLivemode(),
     });
     if (error) throw new Error('Falha ao gravar conta do entregador: ' + error.message);
   }
@@ -334,17 +352,30 @@ async function driverDashboard(db: SupabaseClient, userId: string) {
 /* ------------------------------------------------------------------ Webhook */
 
 async function webhook(db: SupabaseClient, request: Request) {
-  const payload = await request.json().catch(() => null) as { id?: string } | null;
-  if (!payload?.id || !/^evt_[A-Za-z0-9]+$/.test(payload.id)) return new Response(null, { status: 400 });
-  // Não confia no corpo recebido: busca o evento na Stripe com a chave secreta.
-  const event = await stripe<{ type: string; data: { object: { id: string; object: string } } }>('GET', '/v1/events/' + payload.id);
+  const signature = request.headers.get('stripe-signature');
+  if (!signature) return new Response(null, { status: 400 });
+  const signingSecret = env('STRIPE_WEBHOOK_SECRET');
+  const rawBody = new Uint8Array(await request.arrayBuffer());
+  let event: Stripe.Event;
+  try {
+    event = await Stripe.webhooks.constructEventAsync(rawBody, signature, signingSecret, undefined, webhookCrypto);
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  if (event.livemode !== stripeLivemode()) return new Response(null, { status: 400 });
+  if (event.type === 'account.updated') {
+    const object = event.data.object;
+    const { data, error } = await db.from('driver_payout_accounts').select('driver_id')
+      .eq('stripe_account_id', object.id).eq('livemode', event.livemode).maybeSingle();
+    if (error) throw new Error('Falha ao consultar conta do entregador: ' + error.message);
+    if (data) await refreshDriverAccount(db, data.driver_id as string, object.id);
+    return json({ received: true });
+  }
   const object = event.data.object;
-  if (object.object === 'payment_intent') {
+  if (object.object === 'payment_intent' && object.metadata?.order_id) {
+    // Usa o estado atual do pagamento mesmo se os eventos chegarem fora de ordem.
     const intent = await stripe<PaymentIntent>('GET', '/v1/payment_intents/' + object.id, { expand: ['payment_method'] });
     await apply(db, intent);
-  } else if (event.type === 'account.updated') {
-    const { data } = await db.from('driver_payout_accounts').select('driver_id').eq('stripe_account_id', object.id).maybeSingle();
-    if (data) await refreshDriverAccount(db, data.driver_id as string, object.id);
   }
   return json({ received: true });
 }
@@ -414,11 +445,24 @@ async function authorizedWorker(request: Request) {
   return fingerprint ? hex === fingerprint : !!raw && supplied === raw;
 }
 
+// Revalida apenas contas online. Uma falha da Stripe não interrompe repasses ou estornos.
+async function syncOnlineAccounts(db: SupabaseClient) {
+  if (!stripeLivemode()) return;
+  const { data, error } = await db.rpc('online_payouts_to_refresh');
+  if (error) throw error;
+  const results = await Promise.allSettled((data ?? []).map(
+    (a: { driver_id: string; stripe_account_id: string }) =>
+      refreshDriverAccount(db, a.driver_id, a.stripe_account_id),
+  ));
+  if (results.some(r => r.status === 'rejected')) console.warn('Falha ao atualizar recebimento de entregador online.');
+}
+
 async function processJobs(db: SupabaseClient) {
-  const { data, error } = await db.rpc('payments_claim_jobs');
+  const { data, error } = await db.rpc('payments_claim_jobs', { p_livemode: stripeLivemode() });
   if (error) throw new Error('Fila de pagamentos: ' + error.message);
   const { transfers, refunds } = data as { transfers: TransferJob[]; refunds: RefundJob[] };
   await Promise.all([...transfers.map(job => runTransfer(db, job)), ...refunds.map(job => runRefund(db, job))]);
+  await syncOnlineAccounts(db).catch(() => console.warn('Falha ao consultar contas online.'));
   return json({ transfers: transfers.length, refunds: refunds.length });
 }
 

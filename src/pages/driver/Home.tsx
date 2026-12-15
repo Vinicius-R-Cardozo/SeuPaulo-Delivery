@@ -4,7 +4,9 @@ import { Power, Package, Wallet, MapPin, Clock, CircleCheck } from 'lucide-react
 import { useAuth } from '@/contexts/AuthContext';
 import { useDriver } from '@/hooks/useDriver';
 import { repository } from '@/services';
-import type { DeliveryOffer, Order } from '@/types';
+import { Modal } from '@/components/ui/Modal';
+import { VehicleLabel } from './Vehicles';
+import type { DeliveryOffer, DriverVehicle, Order } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { FullScreenLoader } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -40,12 +42,40 @@ export function DriverHome() {
     return repository.subscribeDriverOrders(profile.id, setMyOrders);
   }, [profile?.id]);
 
+  const [checking, setChecking] = useState(false);
+  const [choice, setChoice] = useState<'payout' | DriverVehicle[] | null>(null);
+  const [selected, setSelected] = useState('');
   const toggleOnline = async () => {
-    if (!driver) return;
+    if (!driver || checking) return;
+    setChecking(true);
     try {
-      setDriver(await repository.setDriverOnline(driver.id, !driver.online));
+      if (driver.online) {
+        setDriver(await repository.setDriverOnline(driver.id, false));
+        return;
+      }
+      const payout = await repository.getDriverPayoutStatus();
+      if (!payout.transfersEnabled) {
+        setChoice('payout');
+        return;
+      }
+      const approved = (await repository.getDriverVehicles(driver.id)).filter(v => v.status === 'approved');
+      setSelected(approved.length === 1 ? approved[0].id : '');
+      setChoice(approved);
+    } catch {
+      toast.error('Não foi possível verificar a disponibilidade. Tente de novo.');
+    } finally { setChecking(false); }
+  };
+
+  const goOnline = async () => {
+    if (!driver || checking || !selected) return;
+    setChecking(true);
+    try {
+      setDriver(await repository.setDriverOnline(driver.id, true, selected));
     } catch (err) {
       toast.error((err as Error).message);
+    } finally {
+      setChecking(false);
+      setChoice(null);
     }
   };
 
@@ -102,10 +132,13 @@ export function DriverHome() {
             {driver.online ? 'Você está online' : 'Você está offline'}
           </p>
           <p className="text-xs text-cream-3">
-            {driver.online ? 'Recebendo novas entregas' : 'Ative para receber entregas'}
+            {checking ? 'Verificando…' : driver.online
+              ? [driver.model, driver.vehicleType === 'bicicleta' ? driver.color : driver.plate].join(' · ')
+              : 'Ative para receber entregas'}
           </p>
         </div>
         <button
+          disabled={checking}
           onClick={toggleOnline}
           className={cn(
             'flex h-12 w-12 items-center justify-center rounded-full transition-colors',
@@ -116,6 +149,35 @@ export function DriverHome() {
           <Power size={22} />
         </button>
       </div>
+
+      <Modal open={choice !== null} onClose={() => { if (!checking) setChoice(null); }}
+        title={choice === 'payout' ? 'Ative sua conta de recebimento' : 'Qual veículo vai usar?'}>
+        {choice === 'payout' ? (
+          <div className="space-y-4">
+            <p className="text-sm text-cream-3">Para ficar online, conclua o cadastro de recebimento em Ganhos e aguarde a liberação da Stripe.</p>
+            <Button fullWidth onClick={() => navigate('/entregador/ganhos')}>Ir para Ganhos</Button>
+          </div>
+        ) : choice && choice.length === 0 ? (
+          <div className="space-y-4">
+            <p>Aguarde a aprovação de um veículo para fazer entregas.</p>
+            <Button fullWidth onClick={() => navigate('/entregador/perfil')}>Ver meus veículos</Button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {choice?.map(v => {
+              const locked = myActive.length > 0 && driver.selectedVehicleId !== v.id;
+              return <label key={v.id} className={cn('card flex items-center gap-3 border p-4',
+                selected === v.id && 'border-amber', locked && 'opacity-50')}>
+                <input type="radio" name="vehicle" className="h-5 w-5 shrink-0 accent-amber"
+                  checked={selected === v.id} disabled={checking || locked} onChange={() => setSelected(v.id)} />
+                <VehicleLabel vehicle={v} />
+              </label>;
+            })}
+            {myActive.length > 0 && <p className="text-sm text-cream-3">Termine a entrega antes de trocar de veículo.</p>}
+            <Button fullWidth disabled={!selected} loading={checking} onClick={goOnline}>Ficar online</Button>
+          </div>
+        )}
+      </Modal>
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-3">

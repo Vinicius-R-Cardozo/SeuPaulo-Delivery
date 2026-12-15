@@ -244,7 +244,21 @@ export type DriverStatus = 'pending' | 'approved' | 'rejected' | 'blocked';
 // quebrar dados antigos. Novos cadastros usam DeliveryVehicle (bike/moto).
 export type VehicleType = 'moto' | 'carro' | 'bicicleta';
 
+export interface DriverVehicle {
+  id: string;
+  vehicle_type: VehicleType;
+  model: string;
+  color: string;
+  plate: string;
+  model_year: number | null;
+  bike_kind: BikeKind | null;
+  status: 'pending' | 'approved' | 'rejected';
+  reason: string | null;
+  original: boolean;
+}
+
 export interface Driver {
+  selectedVehicleId: string | null;
   id: string; // = Profile.id
   vehicleType: VehicleType;
   plate: string;
