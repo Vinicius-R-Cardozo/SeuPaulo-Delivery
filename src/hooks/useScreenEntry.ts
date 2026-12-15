@@ -1,9 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 
-type EntryMotion = 'fade' | 'slide' | 'none';
-
-export function useScreenEntry<T extends HTMLElement>(motion: EntryMotion) {
+export function useScreenEntry<T extends HTMLElement>() {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
   const screen = useRef<T>(null);
@@ -19,18 +17,16 @@ export function useScreenEntry<T extends HTMLElement>(motion: EntryMotion) {
 
     const element = screen.current;
     if (
-      initialPage || motion === 'none' || !element?.animate ||
+      initialPage || !element?.animate ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) return;
 
-    const keyframes = motion === 'slide'
-      ? [{ opacity: 0.56, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }]
-      : [{ opacity: 0.52 }, { opacity: 1 }];
+    const keyframes = [{ transform: 'translateY(10px)' }, { transform: 'none' }];
     animation.current = element.animate(keyframes, {
       duration: 220,
       easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
     });
-  }, [motion, navigationType, pathname]);
+  }, [navigationType, pathname]);
 
   return screen;
 }

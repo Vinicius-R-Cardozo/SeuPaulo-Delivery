@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useLaunchReady } from '@/components/layout/NativeLaunch';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { FullScreenLoader } from '@/components/ui/Spinner';
@@ -24,7 +25,9 @@ export function LegalAcceptanceGate({ children }: { children: ReactNode }) {
   ) ?? [];
 
   // Preserve access to an existing order or trip, including completion tools.
-  if (/^\/(?:app\/pedido|entregador\/entrega)\/[^/]+\/?$/.test(pathname)) return <>{children}</>;
+  const tracking = /^\/(?:app\/pedido|entregador\/entrega)\/[^/]+\/?$/.test(pathname);
+  useLaunchReady(tracking || documents !== null || error);
+  if (tracking) return <>{children}</>;
   if (pending && pending.length === 0) return <>{children}</>;
   if (!pending && !error) return <FullScreenLoader />;
 

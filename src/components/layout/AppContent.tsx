@@ -1,11 +1,5 @@
-import { useLayoutEffect, useState, type ReactNode } from 'react';
-import { useLocation, useOutlet } from 'react-router-dom';
-import { useScreenEntry } from '@/hooks/useScreenEntry';
-
-interface Page {
-  index: number;
-  outlet: ReactNode;
-}
+import { useLayoutEffect, useRef } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 
 export function AppContent({ tabIndex }: { tabIndex: number }) {
   const { pathname, search } = useLocation();
@@ -13,39 +7,32 @@ export function AppContent({ tabIndex }: { tabIndex: number }) {
   params.delete('documento');
   params.delete('revisao');
   const pageSearch = params.toString();
-  const outlet = useOutlet();
-  const [current, setCurrent] = useState<Page>({ index: tabIndex, outlet });
-  const [departing, setDeparting] = useState<Page | null>(null);
-  const scrollArea = useScreenEntry<HTMLDivElement>(departing ? 'none' : 'fade');
-
-  if (current.index !== tabIndex) {
-    const slide = current.index >= 0 && tabIndex >= 0 &&
-      !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setDeparting(slide ? current : null);
-    setCurrent({ index: tabIndex, outlet });
-  }
+  const scrollArea = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLElement>(null);
+  const previousTab = useRef(tabIndex);
 
   useLayoutEffect(() => {
     scrollArea.current?.scrollTo({ top: 0, behavior: 'instant' });
   }, [pathname, pageSearch]);
 
+  // Mantenha um único Outlet. Remontar a aba de saída reinicia suas consultas e assinaturas.
+  useLayoutEffect(() => {
+    const from = previousTab.current;
+    previousTab.current = tabIndex;
+    if (from === tabIndex || from < 0 || tabIndex < 0 ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const offset = tabIndex > from ? 12 : -12;
+    const motion = content.current?.animate?.(
+      [{ transform: `translateX(${offset}px)` }, { transform: 'none' }],
+      { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    );
+    return () => motion?.cancel();
+  }, [tabIndex]);
+
   return (
-    <div className="app-page-viewport" data-direction={departing && (tabIndex > departing.index ? 'forward' : 'backward')}>
-      {departing && (
-        <main key={departing.index} aria-hidden="true" inert className="app-content app-page-exit">
-          {departing.outlet}
-        </main>
-      )}
-      <div
-        key={tabIndex}
-        ref={scrollArea}
-        className={departing ? 'app-content app-page-enter' : 'app-content'}
-        onAnimationEnd={(event) => {
-          if (event.target === event.currentTarget) setDeparting(null);
-        }}
-      >
-        <main className="grow">{outlet}</main>
-      </div>
+    <div className="app-content" ref={scrollArea}>
+      <main className="grow" ref={content}><Outlet /></main>
     </div>
   );
 }

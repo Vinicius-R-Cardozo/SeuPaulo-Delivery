@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import leftGlass from '@/assets/launch/left-glass.png';
 import rightGlass from '@/assets/launch/right-glass.png';
@@ -9,13 +9,24 @@ const launchSplash = registerPlugin<{
   ready: () => Promise<void>;
   finish: () => Promise<void>;
 }>('LaunchSplash');
-type LaunchPhase = 'waiting' | 'playing' | 'leaving' | 'done';
+type LaunchPhase = 'waiting' | 'playing' | 'holding' | 'leaving' | 'done';
+
+const LaunchReady = createContext<((ready: boolean) => void) | null>(null);
+
+/** Só libera a abertura quando a rota inicial tem algo para exibir. */
+export function useLaunchReady(ready: boolean) {
+  const signal = useContext(LaunchReady);
+  useLayoutEffect(() => {
+    if (ready) signal?.(true);
+  }, [ready, signal]);
+}
 
 export function NativeLaunch({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const [phase, setPhase] = useState<LaunchPhase>(() => {
     if (!enabled) return 'done';
     return Capacitor.isPluginAvailable('LaunchSplash') ? 'waiting' : 'playing';
   });
+  const [routeReady, setRouteReady] = useState(false);
   const androidExit = useRef<Promise<void> | null>(null);
   const isAndroid = Capacitor.getPlatform() === 'android';
   const visible = phase !== 'done';
@@ -49,12 +60,21 @@ export function NativeLaunch({ enabled, children }: { enabled: boolean; children
   }, [phase]);
 
   useEffect(() => {
-    if (phase !== 'playing' && phase !== 'leaving') return;
+    if (phase === 'holding' && routeReady) setPhase('leaving');
+  }, [phase, routeReady]);
 
-    // Release the UI if the WebView skips the animation end event.
-    const timeout = phase === 'playing'
-      ? window.setTimeout(() => setPhase('leaving'), 1_700)
-      : window.setTimeout(() => setPhase('done'), 750);
+  useEffect(() => {
+    if (phase === 'waiting' || phase === 'done') return;
+
+    // A rede pode demorar e a WebView pode omitir animationend. Nesse caso,
+    // deixe o carregamento ou o erro da própria rota assumir a tela.
+    const fallback = {
+      playing: () => setPhase('holding'),
+      holding: () => setPhase('leaving'),
+      leaving: () => setPhase('done'),
+    };
+    const delay = { playing: 1700, holding: 3500, leaving: 750 };
+    const timeout = window.setTimeout(fallback[phase], delay[phase]);
     return () => window.clearTimeout(timeout);
   }, [phase]);
 
@@ -62,7 +82,9 @@ export function NativeLaunch({ enabled, children }: { enabled: boolean; children
 
   return (
     <>
-      <div className="native-launch-content" inert={visible}>{children}</div>
+      <div className="native-launch-content" inert={visible}>
+        <LaunchReady.Provider value={setRouteReady}>{children}</LaunchReady.Provider>
+      </div>
       {visible && (
         <div
           className="native-launch"
@@ -87,7 +109,7 @@ export function NativeLaunch({ enabled, children }: { enabled: boolean; children
             alt=""
             onAnimationEnd={(event) => {
               if (event.animationName === 'launch-logo') {
-                setPhase((current) => current === 'playing' ? 'leaving' : current);
+                setPhase((current) => current === 'playing' ? 'holding' : current);
               }
             }}
           />

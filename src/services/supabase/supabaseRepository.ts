@@ -242,7 +242,8 @@ class SupabaseRepository implements DataRepository {
   /* ---- Auth ---- */
   async getSession(): Promise<AuthSession | null> {
     if (!isSupabaseConfigured) return null;
-    const { data } = await this.sb.auth.getSession();
+    const { data, error } = await this.sb.auth.getSession();
+    if (error) throw error;
     if (!data.session) return null;
     const profile = await this.profileFromUser(data.session.user.id);
     return { profile };

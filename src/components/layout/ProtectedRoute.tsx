@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import type { Role } from '@/types';
-import { hasRole } from '@/utils/roles';
+import { hasRole, rememberArea } from '@/utils/roles';
 import { useAuth } from '@/contexts/AuthContext';
 import { FullScreenLoader } from '@/components/ui/Spinner';
 import { LegalAcceptanceGate } from '@/components/legal/LegalAcceptanceGate';
@@ -19,6 +19,10 @@ const LOGIN_BY_ROLE: Record<Role, string> = {
 export function ProtectedRoute({ role, children }: { role: Role; children: ReactNode }) {
   const { profile, loading } = useAuth();
   const location = useLocation();
+
+  useEffect(() => {
+    if (!loading && profile) rememberArea(profile, role);
+  }, [loading, profile, role]);
 
   if (loading) return <FullScreenLoader />;
   if (!profile) {

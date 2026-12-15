@@ -47,7 +47,7 @@ export function CustomerLayout() {
   return (
     <div className={cn('app-shell', !hideTabBar && 'app-with-tabs', showCartFab && 'app-with-cart')}>
       {/* Header */}
-      <header className="relative z-30 shrink-0 border-b border-ink-3 bg-ink/90 backdrop-blur">
+      <header className="relative z-30 shrink-0 border-b border-ink-3 bg-ink">
         <div className="flex items-center gap-3 px-4 py-3">
           <button
             onClick={() => navigate('/app/enderecos')}

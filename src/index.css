@@ -42,6 +42,12 @@
   --shadow-boteco: 0 28px 60px -32px rgba(18, 16, 16, 0.7);
 }
 
+/* Evita recompor o fundo da WebView ao atualizar barras, avisos e modais. */
+.native-app :is(.backdrop-blur, .backdrop-blur-sm) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 @layer base {
   :root {
     --app-safe-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
@@ -90,7 +96,7 @@
     height: var(--app-viewport-height);
     background: var(--color-ink);
     /* Keep fixed headers, footers and dialogs relative to the visible app area. */
-    transform: translateZ(0);
+    contain: layout;
   }
 
   .native-app[data-app-keyboard] {
@@ -305,41 +311,11 @@
     --cart-space: 3.75rem;
   }
 
-  .app-page-viewport {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-    overflow: clip;
-    --page-offset: 100%;
-  }
-
-  .app-page-viewport[data-direction='backward'] {
-    --page-offset: -100%;
-  }
-
-  .app-page-enter {
-    animation: tab-enter 280ms ease-in-out;
-  }
-
-  .app-page-exit {
-    animation: tab-exit 280ms ease-in-out both;
-  }
-
-  @keyframes tab-enter {
-    from { transform: translateX(var(--page-offset)); }
-    to { transform: translateX(0); }
-  }
-
-  @keyframes tab-exit {
-    from { transform: translateX(0); }
-    to { transform: translateX(calc(0% - var(--page-offset))); }
-  }
-
   .app-content {
     --app-action-space: 0px;
     --app-action-safe-inset: 0px;
-    grid-area: 1 / 1;
+    flex: 1;
+    overflow-x: hidden;
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -411,6 +387,12 @@
     box-shadow: 0 8px 30px rgb(0 0 0 / 30%);
   }
 
+  .native-app .app-tab-bar {
+    background: var(--color-ink-2);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
   .app-tab-indicator {
     position: absolute;
     inset: 0 auto 0 0;
@@ -451,9 +433,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .app-page-enter, .app-page-exit {
-      animation-duration: 1ms;
-    }
     .app-tab, .app-tab-indicator {
       transition: none;
     }

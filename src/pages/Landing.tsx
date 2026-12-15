@@ -5,18 +5,31 @@ import { Logo } from '@/components/ui/Logo';
 import { Button } from '@/components/ui/Button';
 import { FullScreenLoader } from '@/components/ui/Spinner';
 import { useAuth } from '@/contexts/AuthContext';
+import { homeFor } from '@/utils/roles';
 import { RESTAURANT } from '@/data/restaurant';
 
 export function Landing() {
-  const { profile, loading } = useAuth();
+  const { profile, loading, restoreFailed } = useAuth();
   const isNative = Capacitor.isNativePlatform();
 
-  if (isNative && loading) return <FullScreenLoader />;
-
-  // Se já estiver logado, vai direto ao ambiente correspondente.
-  if (!loading && profile) {
-    const home = { customer: '/app', driver: '/entregador', admin: '/admin' }[profile.role];
-    return <Navigate to={home} replace />;
+  if (loading) return <FullScreenLoader />;
+  if (profile && profile.role !== 'admin') {
+    return (
+      <>
+        <FullScreenLoader />
+        <Navigate to={homeFor(profile)} replace />
+      </>
+    );
+  }
+  if (!profile && restoreFailed) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-6 text-center">
+        <p role="alert">Não foi possível carregar sua conta. Verifique a conexão e tente novamente.</p>
+        <Button onClick={() => window.location.reload()}>Tentar novamente</Button>
+        <Link to="/login" className="btn btn-ghost">Entrar como cliente</Link>
+        <Link to="/entregador/login" className="btn btn-ghost">Entrar como entregador</Link>
+      </main>
+    );
   }
 
   if (isNative) return <AppWelcome />;

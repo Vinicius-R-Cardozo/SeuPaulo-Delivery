@@ -17,6 +17,7 @@ import type { SignUpInput } from '@/services/types';
 interface AuthContextValue {
   profile: Profile | null;
   loading: boolean;
+  restoreFailed: boolean;
   signIn: (email: string, password: string, role?: Role) => Promise<Profile>;
   signUp: (input: SignUpInput) => Promise<Profile>;
   signOut: () => Promise<void>;
@@ -29,6 +30,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfileState] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [restoreFailed, setRestoreFailed] = useState(false);
 
   const refresh = useCallback(async () => {
     const session = await repository.getSession();
@@ -42,7 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (active) setProfileState(session?.profile ?? null);
       })
       .catch(() => {
-        if (active) setProfileState(null);
+        if (active) setRestoreFailed(true);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -67,6 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     await Promise.all([stopTracking(), clearCustomerLive().catch(() => {}), clearAppPush().catch(() => {})]);
     await repository.signOut();
+    setRestoreFailed(false);
     setProfileState(null);
   }, []);
 
@@ -74,13 +77,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       profile,
       loading,
+      restoreFailed,
       signIn,
       signUp,
       signOut,
       refresh,
       setProfile: setProfileState,
     }),
-    [profile, loading, signIn, signUp, signOut, refresh],
+    [profile, loading, restoreFailed, signIn, signUp, signOut, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

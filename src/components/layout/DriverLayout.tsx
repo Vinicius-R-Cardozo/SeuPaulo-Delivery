@@ -41,7 +41,7 @@ export function DriverLayout() {
 
   return (
     <div className={cn('app-shell', !hideTabBar && 'app-with-tabs', 'app-driver')}>
-      <header className="relative z-30 shrink-0 flex items-center justify-between border-b border-ink-3 bg-ink/90 px-4 py-3 backdrop-blur">
+      <header className="relative z-30 shrink-0 flex items-center justify-between border-b border-ink-3 bg-ink px-4 py-3">
         <Logo size="sm" light={Capacitor.isNativePlatform()} />
         <span className="ml-auto mr-1 rounded-full bg-amber/15 px-2.5 py-1 text-[11px] font-semibold text-amber">
           Entregador
