@@ -101,6 +101,9 @@ async function stripeOnce<T>(method: 'GET' | 'POST', path: string,
     const err = new Error(data.error?.message || 'Stripe ' + response.status) as Error & { code?: string; status?: number };
     err.code = data.error?.code ?? data.error?.type;
     err.status = response.status;
+    if (path === '/v2/core/accounts' || path === '/v2/core/account_links') {
+      console.error('Stripe Connect', path, response.status, err.code, response.headers.get('request-id'));
+    }
     throw err;
   }
   return data;
@@ -468,10 +471,26 @@ async function processJobs(db: SupabaseClient) {
 
 /* -------------------------------------------------------------------- Rotas */
 
+function paymentFailure(action: unknown, error: Error) {
+  if (action === 'driver-onboarding') {
+    if (/your account must be activated in order to create accounts/i.test(error.message)) {
+      return 'O cadastro de recebimento depende da liberação do Seu Paulo na Stripe. Avise a equipe do restaurante.';
+    }
+    return 'Não foi possível abrir o cadastro de recebimento. Tente novamente mais tarde.';
+  }
+  if (action === 'driver-status' || action === 'driver-dashboard') {
+    return 'Não foi possível consultar a conta de recebimento. Tente novamente mais tarde.';
+  }
+  return error.message.startsWith('Configuração ausente')
+    ? 'Pagamentos indisponíveis no momento.'
+    : 'Não foi possível concluir o pagamento. Tente de novo.';
+}
+
 Deno.serve(async request => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (request.method !== 'POST') return new Response(null, { status: 405 });
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
+  let action: unknown;
   try {
     const db = admin();
     if (path.endsWith('/webhook')) return await webhook(db, request);
@@ -481,7 +500,8 @@ Deno.serve(async request => {
     }
     const user = await currentUser(db, request);
     const body = await request.json().catch(() => ({})) as Record<string, unknown>;
-    switch (body.action) {
+    action = body.action;
+    switch (action) {
       case 'start': return json(await startPayment(db, user.id, body));
       case 'sync': return json(await syncPayment(db, user.id, body));
       case 'driver-onboarding': return json(await driverOnboarding(db, user));
@@ -492,7 +512,6 @@ Deno.serve(async request => {
   } catch (e) {
     if (e instanceof UserError) return json({ error: e.message });
     console.error('payments', (e as Error).message);
-    const configMissing = (e as Error).message.startsWith('Configuração ausente');
-    return json({ error: configMissing ? 'Pagamentos indisponíveis no momento.' : 'Não foi possível concluir o pagamento. Tente de novo.' }, 500);
+    return json({ error: paymentFailure(action, e as Error) }, 500);
   }
 });
