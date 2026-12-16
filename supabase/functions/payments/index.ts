@@ -312,6 +312,7 @@ async function driverOnboarding(db: SupabaseClient, user: { id: string; email?: 
       },
       defaults: {
         currency: 'brl',
+        locales: ['pt-BR'],
         profile: {
           product_description: 'Serviços de entrega de pedidos pelo Seu Paulo Delivery.',
           ...(businessUrl ? { business_url: businessUrl } : {}),
