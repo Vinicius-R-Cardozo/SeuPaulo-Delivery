@@ -134,7 +134,7 @@ function toOrder(r: Row): Order {
   return {
     id: r.id as string,
     code: r.code as string,
-    customerId: r.customer_id as string,
+    customerId: (r.customer_id as string | null) ?? null,
     customerName: r.customer_name as string,
     customerPhone: (r.customer_phone as string) ?? '',
     items: (r.items as Order['items']) ?? [],

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useLaunchReady } from '@/components/layout/NativeLaunch';
 import { useAuth } from '@/contexts/AuthContext';
@@ -12,12 +12,17 @@ import type { LegalRevisions } from '@/services/types';
 export function LegalAcceptanceGate({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { signOut } = useAuth();
+  const { signOut, refresh: refreshAccount } = useAuth();
   const { documents, error, refresh } = useLegalRequirements();
   const [selections, setSelections] = useState<Partial<LegalRevisions>>({});
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const pending = documents?.filter(document => !document.accepted);
+  const needsAcceptance = Boolean(pending?.length);
+  useEffect(() => {
+    // Account deletion also removes any previous acceptances.
+    if (needsAcceptance) void refreshAccount().catch(() => {});
+  }, [needsAcceptance, refreshAccount]);
   const revisions: Partial<LegalRevisions> = {};
   for (const document of documents ?? []) revisions[document.kind] = document.revision;
   const changes = pending?.flatMap(document =>

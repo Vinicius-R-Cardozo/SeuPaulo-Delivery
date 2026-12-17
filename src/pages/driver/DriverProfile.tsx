@@ -10,6 +10,7 @@ import { repository } from '@/services';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { ConfirmDialog } from '@/components/ui/Modal';
+import { AccountDeletion } from '@/components/legal/AccountDeletion';
 import { DriverStatusBadge } from '@/components/ui/StatusBadge';
 import { FullScreenLoader } from '@/components/ui/Spinner';
 import { formatPhone } from '@/utils/format';
@@ -146,6 +147,7 @@ export function DriverProfile() {
       <Button variant="ghost" fullWidth leftIcon={<LogOut size={16} />} onClick={() => setLogoutOpen(true)}>
         Sair da conta
       </Button>
+      {profile && <AccountDeletion email={profile.email} accountId={profile.id} />}
 
       <ConfirmDialog
         open={logoutOpen}

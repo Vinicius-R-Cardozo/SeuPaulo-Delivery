@@ -1,4 +1,4 @@
-type EmailKind = 'order_received' | 'order_completed' | 'customer_verified' | 'driver_application_received'
+type EmailKind = 'order_received' | 'order_completed' | 'account_deleted' | 'customer_verified' | 'driver_application_received'
   | 'driver_approved' | 'driver_rejected' | 'driver_resubmission';
 
 export interface EmailJob {
@@ -27,6 +27,7 @@ const safe = (value: string) => value.replace(/[&<>"'{}]/g, char => (
 const price = (value: number) => currency.format(value);
 
 const accountMessages = {
+  account_deleted: ['Sua conta foi excluída', 'Concluímos a exclusão dos perfis associados à sua conta. Registros cuja guarda seja necessária poderão ser mantidos com acesso restrito.'],
   customer_verified: ['Cadastro confirmado', 'Seu e-mail foi confirmado. Entre no app do Seu Paulo para fazer seu pedido.'],
   driver_application_received: ['Recebemos seu cadastro de entregador', 'Sua candidatura foi enviada para análise. Acompanhe a decisão no painel do entregador.'],
   driver_approved: ['Cadastro de entregador aprovado', 'Abra o painel do entregador. Você já pode ficar online para receber ofertas.'],

@@ -106,7 +106,7 @@ function computeStats(orders: Order[]) {
     todayCount: today.length,
     todayRevenue: today.reduce((s, o) => s + o.total, 0),
     inDelivery: orders.filter((o) => o.status === 'on_the_way').length,
-    customers: new Set(orders.map((o) => o.customerId)).size,
+    customers: new Set(orders.flatMap((order) => order.customerId ? [order.customerId] : [])).size,
     last7Days,
   };
 }

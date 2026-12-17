@@ -101,6 +101,7 @@ test('ETA snapshots use immediate APNs delivery and preserve ActivityKit content
     'npm:@supabase/supabase-js@2.116.0': { createClient() {} },
     'npm:jose@5.10.0': { importPKCS8: async () => ({}), SignJWT },
     './transactionEmail.ts': {},
+    './accountDeletion.ts': {},
   }, {
     Deno: { env: { get: () => 'test-only-placeholder' }, serve() {} },
     AbortSignal, Date, URLSearchParams,
@@ -133,6 +134,7 @@ test('cancelled and delivered activities dismiss immediately despite device cloc
     'npm:@supabase/supabase-js@2.116.0': { createClient() {} },
     'npm:jose@5.10.0': { importPKCS8: async () => ({}), SignJWT },
     './transactionEmail.ts': {},
+    './accountDeletion.ts': {},
   }, {
     Deno: { env: { get: () => 'test-only-placeholder' }, serve() {} },
     AbortSignal, Date, URLSearchParams,

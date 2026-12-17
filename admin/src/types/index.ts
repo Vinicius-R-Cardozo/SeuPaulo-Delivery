@@ -166,7 +166,7 @@ export interface LatLng {
 export interface Order {
   id: string;
   code: string; // código curto legível: #A1B2
-  customerId: string;
+  customerId: string | null;
   customerName: string;
   customerPhone: string;
   items: CartItem[];

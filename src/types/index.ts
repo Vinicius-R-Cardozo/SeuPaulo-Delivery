@@ -207,7 +207,7 @@ export type DeliveryOffer = Pick<Order, 'id' | 'code' | 'deliveryFee' | 'driverP
 export interface Order {
   id: string;
   code: string; // código curto legível: #A1B2
-  customerId: string;
+  customerId: string | null;
   customerName: string;
   customerPhone: string;
   items: CartItem[];

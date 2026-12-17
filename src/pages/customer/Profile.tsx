@@ -22,6 +22,7 @@ import type { Coupon } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { PasswordField } from '@/components/ui/PasswordField';
+import { AccountDeletion } from '@/components/legal/AccountDeletion';
 import { Modal, ConfirmDialog } from '@/components/ui/Modal';
 import { Logo } from '@/components/ui/Logo';
 import { formatPhone } from '@/utils/format';
@@ -120,6 +121,7 @@ export function Profile() {
       <Button variant="ghost" fullWidth leftIcon={<LogOut size={16} />} onClick={() => setLogoutOpen(true)}>
         Sair da conta
       </Button>
+      <AccountDeletion email={profile.email} accountId={profile.id} />
 
       <div className="mt-8 flex flex-col items-center gap-1 pb-4 text-center">
         <Logo size="sm" withText={false} />

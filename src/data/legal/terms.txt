@@ -2,7 +2,7 @@
 
 O Seu Paulo Delivery é o aplicativo de pedidos do Seu Paulo Buteco, operado por SEU PAULO BAR & RESTAURANTE LTDA, CNPJ 60.706.811/0002-15, com endereço cadastral na Rua Milton Vieira Pinto, 21, loja, Angola, Betim/MG, CEP 32604-148. O site é https://www.seupaulobuteco.com.br/ e o atendimento funciona pelo WhatsApp (31) 7352-9146, em https://wa.me/553173529146.
 
-Pelo app, você pode consultar o cardápio, fazer pedidos de alimentos e bebidas para entrega ou retirada e acompanhar o andamento do pedido. A unidade de retirada é a indicada na finalização da compra.
+Pelo app, você pode consultar o cardápio, fazer pedidos de alimentos para entrega ou retirada e acompanhar o andamento do pedido. A unidade de retirada é a indicada na finalização da compra.
 
 2. Cadastro e uso da conta
 
@@ -14,7 +14,7 @@ Use sua própria conta e forneça informações corretas. É proibido usar dados
 
 Confira os itens, quantidades e adicionais, o endereço ou a unidade de retirada, a forma de pagamento, as condições de disponibilidade e o prazo informado. Antes do envio, você pode voltar ao carrinho para corrigir o pedido. O total é apresentado em reais, com os descontos aplicados e a taxa de entrega quando houver. Cupons e promoções seguem as condições informadas na oferta.
 
-O pagamento é feito no recebimento, por cartão de crédito ou débito ou em dinheiro, conforme as opções do checkout. Em dinheiro, informe o valor para o qual precisará de troco. Após o envio, o app apresenta o registro do pedido e seu status, incluindo a confirmação pelo restaurante e as atualizações de preparo, saída ou retirada, conforme a modalidade escolhida.
+O pagamento é feito no app, por Pix ou cartão, conforme as opções apresentadas no checkout, e é processado pela Stripe. Após o pagamento e a confirmação pelo restaurante, o app apresenta as atualizações de preparo, saída para entrega ou liberação para retirada, conforme a modalidade escolhida.
 
 4. Entrega e retirada
 
@@ -22,9 +22,9 @@ Indique um endereço correto e um telefone pelo qual possamos falar com você. N
 
 Os prazos informados podem variar em função do preparo e do deslocamento. Em caso de atraso, endereço incorreto ou dificuldade de retirada, contate o atendimento para verificar o andamento e as soluções disponíveis. Os prazos, preços e demais condições da oferta são tratados conforme o Código de Defesa do Consumidor.
 
-5. Bebidas alcoólicas
+5. Cardápio disponível
 
-A oferta e a compra de bebidas alcoólicas no app são restritas a pessoas com 18 anos ou mais, com verificação de idade exigida para acesso à oferta e à compra. Na entrega ou retirada de bebidas alcoólicas, o recebedor deve ser maior de idade e apresentar documento oficial com foto para conferência quando solicitado. A entrega ou retirada da bebida será recusada quando a maioridade exigida não puder ser verificada. Dúvidas sobre o restante do pedido ou valores pagos serão tratadas pelo atendimento, conforme a legislação.
+O cardápio do Seu Paulo Delivery inclui pratos de almoço e fritas. A disponibilidade de cada item é informada no app. Bebidas alcoólicas não são oferecidas no Delivery.
 
 6. Cancelamento, arrependimento e problemas com o pedido
 

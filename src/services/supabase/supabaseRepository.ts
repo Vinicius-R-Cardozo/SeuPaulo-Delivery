@@ -144,7 +144,7 @@ function toOrder(r: Row): Order {
   return {
     id: r.id as string,
     code: r.code as string,
-    customerId: r.customer_id as string,
+    customerId: (r.customer_id as string | null) ?? null,
     customerName: r.customer_name as string,
     customerPhone: (r.customer_phone as string) ?? '',
     items: (r.items as Order['items']) ?? [],
@@ -228,9 +228,10 @@ class SupabaseRepository implements DataRepository {
     return getSupabase();
   }
 
-  private async profileFromUser(userId: string): Promise<Profile> {
-    const { data, error } = await this.sb.from('profiles').select('*').eq('id', userId).single();
+  private async findProfile(userId: string): Promise<Profile | null> {
+    const { data, error } = await this.sb.from('profiles').select('*').eq('id', userId).maybeSingle();
     if (error) throw new Error(error.message);
+    if (!data) return null;
     const profile = toProfile(data);
     if (profile.role === 'customer') {
       const driverApplication = await this.sb.from('driver_applications').select('id')
@@ -241,13 +242,26 @@ class SupabaseRepository implements DataRepository {
     return profile;
   }
 
+  private async profileFromUser(userId: string): Promise<Profile> {
+    const profile = await this.findProfile(userId);
+    if (!profile) {
+      await this.sb.auth.signOut({ scope: 'local' });
+      throw new Error('Esta conta não está disponível.');
+    }
+    return profile;
+  }
+
   /* ---- Auth ---- */
   async getSession(): Promise<AuthSession | null> {
     if (!isSupabaseConfigured) return null;
     const { data, error } = await this.sb.auth.getSession();
     if (error) throw error;
     if (!data.session) return null;
-    const profile = await this.profileFromUser(data.session.user.id);
+    const profile = await this.findProfile(data.session.user.id);
+    if (!profile) {
+      await this.sb.auth.signOut({ scope: 'local' });
+      return null;
+    }
     return { profile };
   }
 

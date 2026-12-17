@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.116.0';
 import { importPKCS8, SignJWT } from 'npm:jose@5.10.0';
 import { sendTransactionEmail, type EmailJob } from './transactionEmail.ts';
+import { processAccountDeletion } from './accountDeletion.ts';
 
 type Job = {
   platform: 'android' | 'ios' | 'ios-sandbox';
@@ -179,7 +180,8 @@ Deno.serve(async request => {
       return !ack.error && result !== 'retry';
     }));
   });
-  const [finished, appPush, email] = await Promise.all([live, alerts, emails]);
+  const deletion = processAccountDeletion(db).catch(() => console.error('Fila de exclusão de conta indisponível.'));
+  const [finished, appPush, email] = await Promise.all([live, alerts, emails, deletion]);
   return Response.json({ processed: finished.length, pending: finished.filter(ok => !ok).length,
     pushProcessed: appPush.length, pushPending: appPush.filter(ok => !ok).length,
     emailProcessed: email.length, emailPending: email.filter(ok => !ok).length });

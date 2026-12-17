@@ -25,6 +25,7 @@ export function AdminCustomers() {
     orders
       .filter((o) => o.status !== 'cancelled')
       .forEach((o) => {
+        if (!o.customerId) return;
         const s = (map[o.customerId] ??= { count: 0, total: 0 });
         s.count += 1;
         s.total += o.total;
