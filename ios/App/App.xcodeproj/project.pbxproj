@@ -22,14 +22,15 @@
 		A01C00000000000000000009 = { isa = PBXContainerItemProxy; containerPortal = 504EC2FC1FED79650016851F; proxyType = 1; remoteGlobalIDString = A01C00000000000000000007; remoteInfo = OrderWidget; };
 		A01C0000000000000000000A = { isa = PBXTargetDependency; target = A01C00000000000000000007; targetProxy = A01C00000000000000000009; };
 		A01C0000000000000000000B = { isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (A01C00000000000000000010,); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
-		A01C00000000000000000011 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; INFOPLIST_FILE = OrderWidget/Info.plist; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 1.0; IPHONEOS_DEPLOYMENT_TARGET = 16.1; PRODUCT_BUNDLE_IDENTIFIER = com.seupaulo.delivery.OrderWidget; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; SKIP_INSTALL = YES; TARGETED_DEVICE_FAMILY = "1,2"; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"; }; };
-		A01C00000000000000000012 = { isa = XCBuildConfiguration; name = Release; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; INFOPLIST_FILE = OrderWidget/Info.plist; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 1.0; IPHONEOS_DEPLOYMENT_TARGET = 16.1; PRODUCT_BUNDLE_IDENTIFIER = com.seupaulo.delivery.OrderWidget; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; SKIP_INSTALL = YES; TARGETED_DEVICE_FAMILY = "1,2"; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"; }; };
+		A01C00000000000000000011 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; INFOPLIST_FILE = OrderWidget/Info.plist; CURRENT_PROJECT_VERSION = 6; MARKETING_VERSION = 1.0.1; IPHONEOS_DEPLOYMENT_TARGET = 16.1; PRODUCT_BUNDLE_IDENTIFIER = com.seupaulo.delivery.OrderWidget; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; SKIP_INSTALL = YES; TARGETED_DEVICE_FAMILY = "1,2"; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"; }; };
+		A01C00000000000000000012 = { isa = XCBuildConfiguration; name = Release; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; INFOPLIST_FILE = OrderWidget/Info.plist; CURRENT_PROJECT_VERSION = 6; MARKETING_VERSION = 1.0.1; IPHONEOS_DEPLOYMENT_TARGET = 16.1; PRODUCT_BUNDLE_IDENTIFIER = com.seupaulo.delivery.OrderWidget; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; SKIP_INSTALL = YES; TARGETED_DEVICE_FAMILY = "1,2"; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"; }; };
 
 /* Begin PBXBuildFile section */
 		95DD8A6C8B724831A2000003 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 95DD8A6C8B724831A2000004 /* PrivacyInfo.xcprivacy */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
+		95DD8A6C8B724831A2000005 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95DD8A6C8B724831A2000006 /* SceneDelegate.swift */; };
 		95DD8A6C8B724831A2000001 /* DeliveryTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95DD8A6C8B724831A2000002 /* DeliveryTracker.swift */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
@@ -44,6 +45,7 @@
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		95DD8A6C8B724831A2000006 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		95DD8A6C8B724831A2000002 /* DeliveryTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeliveryTracker.swift; sourceTree = "<group>"; };
 		504EC30C1FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		504EC30E1FED79650016851F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -101,6 +103,7 @@
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				A01C00000000000000000005 /* OrderLive.swift */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
+				95DD8A6C8B724831A2000006 /* SceneDelegate.swift */,
 				95DD8A6C8B724831A2000002 /* DeliveryTracker.swift */,
 				95DD8A6C8B724831A2000004 /* PrivacyInfo.xcprivacy */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -244,6 +247,7 @@
 				A01C0000000000000000000C /* OrderAttributes.swift */,
 				A01C0000000000000000000F /* OrderLive.swift */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
+				95DD8A6C8B724831A2000005 /* SceneDelegate.swift in Sources */,
 				95DD8A6C8B724831A2000001 /* DeliveryTracker.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -318,7 +322,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 13.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -370,7 +374,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 13.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				SWIFT_OPTIMIZATION_LEVEL = "-Owholemodule";
@@ -384,12 +388,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 6;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				INFOPLIST_FILE = App/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 13.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.1;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.seupaulo.delivery;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -406,12 +409,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 6;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				INFOPLIST_FILE = App/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 13.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.seupaulo.delivery;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				ORDER_PUSH_ENV = production;

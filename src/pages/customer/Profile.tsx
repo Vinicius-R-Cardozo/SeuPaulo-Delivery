@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import {
   User,
   Bike,
@@ -27,6 +29,7 @@ import { Modal, ConfirmDialog } from '@/components/ui/Modal';
 import { Logo } from '@/components/ui/Logo';
 import { formatPhone } from '@/utils/format';
 import { validateFullName, validatePassword, validatePhone } from '@/utils/validation';
+import { version as webVersion } from '../../../package.json';
 
 export function Profile() {
   const { profile, setProfile, signOut } = useAuth();
@@ -42,6 +45,18 @@ export function Profile() {
   const [pwOpen, setPwOpen] = useState(false);
   const [couponsOpen, setCouponsOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [appVersion, setAppVersion] = useState(() => Capacitor.isNativePlatform() ? '' : `v${webVersion}`);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let active = true;
+    void App.getInfo()
+      .then(({ version, build }) => {
+        if (active) setAppVersion(`v${version} (${build})`);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   if (!profile) return null;
 
@@ -125,7 +140,7 @@ export function Profile() {
 
       <div className="mt-8 flex flex-col items-center gap-1 pb-4 text-center">
         <Logo size="sm" withText={false} />
-        <p className="text-[11px] text-cream-3">Seu Paulo Delivery · v1.0</p>
+        <p className="text-[11px] text-cream-3">Seu Paulo Delivery{appVersion && ` · ${appVersion}`}</p>
       </div>
 
       {pwOpen && <ChangePasswordModal userId={profile.id} onClose={() => setPwOpen(false)} />}
