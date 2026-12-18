@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import { ArrowLeft, Bike, Store, Plus, MapPin, Check, CreditCard, QrCode } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
+import type { DeliveryStatus } from '@/hooks/useDeliveryStatus';
 import { useToast } from '@/providers/ToastProvider';
 import { uuid } from '@/utils/id';
 import { startCustomerLive } from '@/services/orderLive';
@@ -22,6 +23,7 @@ const PAYMENTS = [
 
 export function Checkout() {
   const navigate = useNavigate();
+  const deliveryStatus = useOutletContext<DeliveryStatus | null>();
   const { profile } = useAuth();
   const { items, subtotal, discount, coupon, clear } = useCart();
   const toast = useToast();
@@ -71,10 +73,11 @@ export function Checkout() {
 
   const canPlace =
     !placing &&
+    !deliveryStatus?.message &&
     (fulfillment === 'pickup' || selectedAddress != null);
 
   const placeOrder = async () => {
-    if (!profile) return;
+    if (!profile || !canPlace) return;
     setPlacing(true);
     try {
       const signature = JSON.stringify([profile.id, items, fulfillment, selectedAddress?.id, payment, coupon?.code, total]);

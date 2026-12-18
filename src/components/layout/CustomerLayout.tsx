@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, UtensilsCrossed, ReceiptText, User, MapPin, ChevronDown, ShoppingBag } from 'lucide-react';
+import { Home, UtensilsCrossed, ReceiptText, User, MapPin, ChevronDown, ShoppingBag, Clock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { followCustomerOrders } from '@/services/orderLive';
 import { useCart } from '@/contexts/CartContext';
+import { useDeliveryStatus } from '@/hooks/useDeliveryStatus';
 import { repository } from '@/services';
 import type { Address } from '@/types';
 import { NotificationBell } from './NotificationBell';
@@ -25,6 +26,7 @@ export function CustomerLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const tabIndex = useTabIndex(NAV);
+  const deliveryStatus = useDeliveryStatus();
   const [defaultAddress, setDefaultAddress] = useState<Address | null>(null);
 
   useEffect(() => {
@@ -43,6 +45,9 @@ export function CustomerLayout() {
   const hasProductFooter = /^\/app\/produto\//.test(location.pathname);
   const hideTabBar = Capacitor.isNativePlatform() && (hasCheckoutFooter || hasProductFooter);
   const showCartFab = itemCount > 0 && !hasCheckoutFooter && !hideTabBar;
+  const showHours = location.pathname.replace(/\/$/, '') === '/app' ||
+    /^\/app\/(cardapio|produto|carrinho|checkout)(\/|$)/.test(location.pathname);
+  const closingMessage = showHours ? deliveryStatus?.message : null;
 
   return (
     <div className={cn('app-shell', !hideTabBar && 'app-with-tabs', showCartFab && 'app-with-cart')}>
@@ -72,8 +77,15 @@ export function CustomerLayout() {
         </div>
       </header>
 
+      {closingMessage && (
+        <div role="status" className="flex shrink-0 items-start gap-2 border-b border-ink-3 bg-ink-2 px-4 py-3 text-sm text-cream">
+          <Clock size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-brand-2" />
+          <p>{closingMessage}</p>
+        </div>
+      )}
+
       {/* Conteúdo */}
-      <AppContent tabIndex={tabIndex} />
+      <AppContent tabIndex={tabIndex} outletContext={deliveryStatus} />
 
       {/* Botão flutuante do carrinho */}
       {showCartFab && (

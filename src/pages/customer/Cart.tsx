@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import { ArrowLeft, Trash2, Tag, X, TicketPercent } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
+import type { DeliveryStatus } from '@/hooks/useDeliveryStatus';
 import { useToast } from '@/providers/ToastProvider';
 import { repository } from '@/services';
 import { Button } from '@/components/ui/Button';
@@ -13,6 +14,7 @@ import { formatBRL } from '@/utils/format';
 import { RESTAURANT } from '@/data/restaurant';
 
 export function Cart() {
+  const deliveryStatus = useOutletContext<DeliveryStatus | null>();
   const navigate = useNavigate();
   const toast = useToast();
   const { items, subtotal, discount, coupon, updateQuantity, removeItem, applyCoupon, removeCoupon } =
@@ -161,7 +163,7 @@ export function Cart() {
         <Button
           fullWidth
           size="lg"
-          disabled={belowMin}
+            disabled={belowMin || Boolean(deliveryStatus?.message)}
           onClick={() => navigate('/app/checkout')}
         >
           Ir para o pagamento

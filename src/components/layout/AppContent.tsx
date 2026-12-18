@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 
-export function AppContent({ tabIndex }: { tabIndex: number }) {
+export function AppContent({ tabIndex, outletContext }: { tabIndex: number; outletContext?: unknown }) {
   const { pathname, search } = useLocation();
   const params = new URLSearchParams(search);
   params.delete('documento');
@@ -32,7 +32,7 @@ export function AppContent({ tabIndex }: { tabIndex: number }) {
 
   return (
     <div className="app-content" ref={scrollArea}>
-      <main className="grow" ref={content}><Outlet /></main>
+      <main className="grow" ref={content}><Outlet context={outletContext} /></main>
     </div>
   );
 }
